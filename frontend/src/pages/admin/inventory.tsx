@@ -1,3 +1,11 @@
+import { useTranslations, type PageTranslations } from "@/components/common/language-context"
+
+const translations: PageTranslations = {
+  en: { Inventory: "Inventory" },
+  vi: { Inventory: "Kho hàng" },
+}
+
 export default function InventoryPage() {
-  return <div>Trang Inventory</div>
+  const t = useTranslations(translations)
+  return <div>{t("Inventory")}</div>
 }

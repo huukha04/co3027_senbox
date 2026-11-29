@@ -3,7 +3,10 @@ import AdminLayout from "@/components/layout/admin/layout"
 import AuthLayout from "@/components/layout/auth/layout"
 import CustomerLayout from "@/components/layout/customer/layout"
 import DashboardPage from "@/pages/admin/dashboard"
-import GroomingPage from "@/pages/admin/grooming"
+import GroomingBookingsPage from "@/pages/admin/grooming-bookings"
+import GroomingBranchesPage from "@/pages/admin/grooming-branches"
+import GroomingSchedulePage from "@/pages/admin/grooming-schedule"
+import GroomingServicesPage from "@/pages/admin/grooming-services"
 import InventoryPage from "@/pages/admin/inventory"
 import ProductsPage from "@/pages/admin/products"
 import ReportsPage from "@/pages/admin/reports"
@@ -11,6 +14,8 @@ import AdminSignInPage from "@/pages/admin/login"
 import StaffPage from "@/pages/admin/staff"
 import TransactionDetailPage from "@/pages/admin/transaction-detail"
 import TransactionsPage from "@/pages/admin/transactions"
+import AccountAddressesPage from "@/pages/customer/account-addresses"
+import AccountPaymentMethodsPage from "@/pages/customer/account-payment-methods"
 import AccountOverviewPage from "@/pages/customer/account-overview"
 import CartCheckoutPage from "@/pages/customer/cart-checkout"
 import CustomerGroomingPage from "@/pages/customer/grooming-booking"
@@ -23,6 +28,7 @@ import SearchCategoryListingPage from "@/pages/customer/search-category-listing"
 import CustomerRegisterPage from "@/pages/customer/auth/register"
 import CustomerLoginPage from "@/pages/customer/auth/login"
 import SubscriptionManagementPage from "@/pages/customer/subscription-management"
+import NotFoundPage from "@/pages/not-found"
 
 export const router = createBrowserRouter([
   {
@@ -48,9 +54,12 @@ export const router = createBrowserRouter([
       { path: "transactions/:transactionId", element: <TransactionDetailPage /> },
       { path: "transactions/:transactionId/change-state", element: <TransactionDetailPage /> },
       { path: "reports", element: <ReportsPage /> },
-      { path: "grooming", element: <GroomingPage /> },
+      { path: "grooming", element: <GroomingBookingsPage /> },
+      { path: "grooming/services", element: <GroomingServicesPage /> },
+      { path: "grooming/branches", element: <GroomingBranchesPage /> },
+      { path: "grooming/schedule", element: <GroomingSchedulePage /> },
       { path: "staff", element: <StaffPage /> },
-      { path: "*", element: <div>Trang admin không tồn tại</div> },
+      { path: "*", element: <NotFoundPage /> },
     ],
   },
   {
@@ -68,8 +77,10 @@ export const router = createBrowserRouter([
       { path: "account/subscriptions", element: <SubscriptionManagementPage /> },
       { path: "account/orders/:orderId", element: <OrderTrackingPage /> },
       { path: "grooming", element: <CustomerGroomingPage /> },
+      { path: "account/addresses", element: <AccountAddressesPage /> },
+      { path: "account/payment-methods", element: <AccountPaymentMethodsPage /> },
       { path: "account", element: <AccountOverviewPage /> },
-      { path: "*", element: <div>Trang khách hàng không tồn tại</div> },
+      { path: "*", element: <NotFoundPage /> },
     ],
   },
 ])

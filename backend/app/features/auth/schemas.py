@@ -27,3 +27,8 @@ class TokenResponse(BaseModel):
   token_type: str = "bearer"
   expires_in: int
   user: UserResponse
+
+
+class AuthSessionResponse(BaseModel):
+  authenticated: bool
+  user: UserResponse | None

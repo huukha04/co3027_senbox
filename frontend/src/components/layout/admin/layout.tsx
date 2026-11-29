@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { Outlet, useLocation } from "react-router-dom"
+import { Navigate, Outlet, useLocation } from "react-router-dom"
 import AdminHeader from "@/components/layout/admin/header"
 import AdminSidebar, { type AdminSection } from "@/components/layout/admin/sidebar"
 
@@ -10,6 +10,10 @@ type AdminLayoutProps = {
 
 export default function AdminLayout({ children, activeSection }: AdminLayoutProps) {
   const { pathname } = useLocation()
+  if (!localStorage.getItem("adminAccessToken")) {
+    return <Navigate to="/admin/login" replace state={{ from: pathname }} />
+  }
+
   const routeSection = pathname.split("/")[2] ?? ""
   const routeSections: Record<string, AdminSection> = {
     products: "Products",
@@ -21,7 +25,7 @@ export default function AdminLayout({ children, activeSection }: AdminLayoutProp
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground md:flex">
+    <div className="min-h-screen bg-background font-sans text-foreground md:flex">
       <AdminSidebar activeSection={activeSection ?? routeSections[routeSection] ?? "Dashboard"} />
       <div className="min-w-0 flex-1">
         <AdminHeader />

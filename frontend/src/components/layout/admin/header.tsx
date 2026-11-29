@@ -1,6 +1,5 @@
 import { LogOut } from "lucide-react"
 import { useNavigate } from "react-router-dom"
-import { useCustomerAuth } from "@/components/common/customer-auth-context"
 import { Button } from "@/components/ui/button"
 import {
   Popover,
@@ -8,13 +7,22 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import SettingsMenu from "@/components/common/settings-menu"
+import {
+  useTranslations,
+  type PageTranslations,
+} from "@/components/common/language-context"
+
+const translations: PageTranslations = {
+  en: { "Admin account": "Admin account", Logout: "Logout" },
+  vi: { "Admin account": "Tài khoản quản trị", Logout: "Đăng xuất" },
+}
 
 export default function AdminHeader() {
-  const { signOut } = useCustomerAuth()
+  const t = useTranslations(translations)
   const navigate = useNavigate()
 
   function handleLogout() {
-    signOut()
+    localStorage.removeItem("adminAccessToken")
     navigate("/admin/login", { replace: true })
   }
 
@@ -29,7 +37,7 @@ export default function AdminHeader() {
               variant="secondary"
               size="icon"
               className="rounded-full bg-orange-50 text-xs font-semibold text-[#fb4b1f] hover:bg-orange-100"
-              aria-label="Admin account"
+              aria-label={t("Admin account")}
             >
               AD
             </Button>
@@ -43,7 +51,7 @@ export default function AdminHeader() {
             onClick={handleLogout}
           >
             <LogOut aria-hidden="true" />
-            Logout
+            {t("Logout")}
           </Button>
         </PopoverContent>
       </Popover>

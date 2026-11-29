@@ -3,11 +3,13 @@ from pydantic_settings import BaseSettings
 
 from app.core.config.app import AppSetting
 from app.core.config.database import DatabaseSetting
+from app.core.config.smtp import SMTPSetting
 
 
 class Settings(BaseSettings):
   app: AppSetting = AppSetting()
   db: DatabaseSetting = DatabaseSetting()
+  smtp: SMTPSetting = SMTPSetting()
 
 @lru_cache
 def get_settings() -> Settings:

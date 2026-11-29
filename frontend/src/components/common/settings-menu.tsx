@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { useTheme } from "next-themes"
 import { Languages, Moon, Settings } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -18,10 +17,30 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
+import {
+  useLanguage,
+  useTranslations,
+  type PageTranslations,
+} from "@/components/common/language-context"
 
-type Language = "en" | "vi"
+const translations: PageTranslations = {
+  en: {
+    Settings: "Settings",
+    "Appearance and language": "Appearance and language",
+    "Dark mode": "Dark mode",
+    "Change appearance": "Change appearance",
+    Language: "Language",
+  },
+  vi: {
+    Settings: "Cài đặt",
+    "Appearance and language": "Giao diện và ngôn ngữ",
+    "Dark mode": "Chế độ tối",
+    "Change appearance": "Thay đổi giao diện",
+    Language: "Ngôn ngữ",
+  },
+}
 
-function LanguageFlag({ language }: { language: Language }) {
+function LanguageFlag({ language }: { language: "en" | "vi" }) {
   if (language === "vi") {
     return (
       <svg
@@ -55,7 +74,8 @@ function LanguageFlag({ language }: { language: Language }) {
 
 export default function SettingsMenu() {
   const { resolvedTheme, setTheme } = useTheme()
-  const [language, setLanguage] = useState<Language>("vi")
+  const { language, setLanguage } = useLanguage()
+  const t = useTranslations(translations)
 
   return (
     <Popover>
@@ -66,8 +86,8 @@ export default function SettingsMenu() {
             variant="ghost"
             size="icon"
             className="rounded-full text-foreground"
-            aria-label="Settings"
-            title="Settings"
+            aria-label={t("Settings")}
+            title={t("Settings")}
           >
             <Settings aria-hidden="true" />
           </Button>
@@ -79,9 +99,9 @@ export default function SettingsMenu() {
             <Settings size={18} aria-hidden="true" />
           </span>
           <div>
-            <PopoverTitle className="text-sm font-semibold">Settings</PopoverTitle>
+            <PopoverTitle className="text-sm font-semibold">{t("Settings")}</PopoverTitle>
             <PopoverDescription className="mt-0.5 text-xs">
-              Appearance and language
+              {t("Appearance and language")}
             </PopoverDescription>
           </div>
         </PopoverHeader>
@@ -92,14 +112,14 @@ export default function SettingsMenu() {
               <Moon size={17} aria-hidden="true" />
             </span>
             <div>
-              <p className="text-sm font-medium">Dark mode</p>
-              <p className="text-xs text-muted-foreground">Change appearance</p>
+              <p className="text-sm font-medium">{t("Dark mode")}</p>
+              <p className="text-xs text-muted-foreground">{t("Change appearance")}</p>
             </div>
           </div>
           <Switch
             checked={resolvedTheme === "dark"}
             onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
-            aria-label="Dark mode"
+            aria-label={t("Dark mode")}
           />
         </div>
 
@@ -108,7 +128,7 @@ export default function SettingsMenu() {
             <span className="grid size-9 place-items-center rounded-lg bg-muted text-muted-foreground">
               <Languages size={17} aria-hidden="true" />
             </span>
-            <p className="text-sm font-medium">Language</p>
+            <p className="text-sm font-medium">{t("Language")}</p>
           </div>
           <Select
             value={language}
@@ -118,7 +138,7 @@ export default function SettingsMenu() {
               }
             }}
           >
-            <SelectTrigger id="settings-language" aria-label="Language" className="h-9 w-36 shrink-0 bg-background">
+            <SelectTrigger id="settings-language" aria-label={t("Language")} className="h-9 w-36 shrink-0 bg-background">
               <SelectValue>
                 {language === "vi" ? (
                   <>

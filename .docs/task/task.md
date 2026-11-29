@@ -48,47 +48,9 @@ Tham chiếu: [Customer sitemap](../customer-sitemap.md) · [Admin sitemap](../a
 ### C3: Nhóm các trang dịch vụ 9, 10 + 21 và dashboard 18
 
 
-
-
-
 ---
-# Phần thuyết trình
-### T1 — Tổng quan dự án và mô hình kinh doanh
 
-> **Bám theo yêu cầu:** [DSSV_TMDT261 — Google Trang tính](https://docs.google.com/spreadsheets/d/1Pzsql7NTn5ACMLCOxqw0SU7o5t7IzMJGLR3m_Wz-HTI/edit?gid=890724415#gid=890724415)
-
-- Giới thiệu dự án và sản phẩm/dịch vụ.
-- Động lực: thị trường, nhu cầu và cạnh tranh.
-- Mục tiêu chung.
-- Quy mô, phạm vi, giới hạn và thị trường mục tiêu.
-- Nhóm khách hàng hướng tới.
-- Lợi thế cạnh tranh và điểm khác biệt.
-- Mô hình kinh doanh: B2B, B2C hoặc C2C.
-- Lĩnh vực kinh doanh và mã ngành phù hợp.
-- Mô hình doanh thu và lý do lựa chọn.
-
-### T2 — Nhận diện và định vị thương hiệu
-
-- Tên thương hiệu (Brand Name).
-- Thiết kế logo.
-- Slogan/Tagline và màu sắc chủ đạo.
-- Thông điệp, giá trị và tính cách thương hiệu.
-
-### T3 — Kiến trúc triển khai
-
-- Hạ tầng triển khai.
-- Kiến trúc hệ thống.
-
-### T4 — Chi phí và lộ trình phát triển
-
-- Ngân sách dự kiến theo từng hạng mục.
-- Các giai đoạn phát triển và timeline.
-- Ngân sách dự kiến cho từng giai đoạn.
-
-### T5 — Tính năng và Trải nghiệm sản phẩm
-
----
-# Phần báo cáo
+# Phần báo cáo và Thuyết trình
 
 | Chương | Chủ đề |
 |---|---|
@@ -116,14 +78,14 @@ Tham chiếu: [Customer sitemap](../customer-sitemap.md) · [Admin sitemap](../a
 
 # Nhiệm vụ
 ## Phần Báo cáo + Thuyết trình
-- `Nhóm 1` Chương 1 + Slide, Thuyết trình T1 : 01 ng
-- `Nhóm 2` Chương 2 + Slide, Thuyết trình T2 : 02 ng
-- `Nhóm 3` Chương 3 + Slide                  : 02 ng
-- `Nhóm 4` Chương 4 + Slide, Thuyết trình T3 : 02 ng
-- `Nhóm 6` Chương 6 + Slide, Thuyết trình T4 : 01 ng
+- `Nhóm 1` Chương 1 + Slide, Thuyết trình : 02 ng
+- `Nhóm 2` Chương 2 + Slide, Thuyết trình : 01 ng
+- `Nhóm 3` Chương 3 + Slide, Thuyết trình : 02 ng
+- `Nhóm 4` Chương 4 + Slide, Thuyết trình : 02 ng
+- `Nhóm 6` Chương 6 + Slide, Thuyết trình : 01 ng
 
-- `Nhóm 5` Chương 5 + Slide                  : 03 ng      
-   Tổng                                      : 11 ng
+- `Nhóm 5` Chương 5 + Slide, Thuyết trình : 03 ng      
+   Tổng                                   : 11 ng
 
 ## Phần Code
 - `C1`: 3 người `Nhóm 5`

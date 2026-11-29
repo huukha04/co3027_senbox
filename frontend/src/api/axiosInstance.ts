@@ -24,7 +24,14 @@ const axiosInstance = axios.create({
  */
 axiosInstance.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const token = localStorage.getItem("accessToken");
+    const requestUrl = config.url ?? ""
+    const isAdminApi = requestUrl === "/admin" || requestUrl.startsWith("/admin/")
+    const isAdminLogin = requestUrl === "/auth/admin/login"
+    const token = isAdminApi
+      ? localStorage.getItem("adminAccessToken")
+      : isAdminLogin
+        ? null
+        : localStorage.getItem("accessToken")
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -34,5 +41,20 @@ axiosInstance.interceptors.request.use(
   },
   (error: AxiosError) => Promise.reject(error)
 );
+
+axiosInstance.interceptors.response.use(
+  (response) => response,
+  (error: AxiosError) => {
+    const requestUrl = error.config?.url ?? ""
+    const isAdminApi = requestUrl === "/admin" || requestUrl.startsWith("/admin/")
+    if (error.response?.status === 401 && isAdminApi) {
+      localStorage.removeItem("adminAccessToken")
+      if (window.location.pathname !== "/admin/login") {
+        window.location.assign("/admin/login")
+      }
+    }
+    return Promise.reject(error)
+  },
+)
 
 export default axiosInstance;

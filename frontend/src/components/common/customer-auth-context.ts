@@ -1,10 +1,11 @@
 import { createContext, useContext } from "react"
-import type { AuthResponse } from "@/api/auth"
+import type { CustomerAuthUser } from "@/api/auth"
 
-export type CustomerUser = AuthResponse["data"]["user"]
+export type CustomerUser = CustomerAuthUser
 
 type CustomerAuthContextValue = {
   user: CustomerUser | null
+  isSessionLoading: boolean
   signIn: (user: CustomerUser, accessToken: string) => void
   signOut: () => void
 }

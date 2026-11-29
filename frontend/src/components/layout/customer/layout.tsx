@@ -25,7 +25,7 @@ export default function CustomerLayout({ children, activeItem }: CustomerLayoutP
       : navigationItems.find(({ path }) => pathname.startsWith(path))?.item)
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div className="flex min-h-screen flex-col bg-background font-sans text-foreground">
       <CustomerHeader activeItem={currentItem} />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 sm:py-6">
         {children ?? <Outlet />}

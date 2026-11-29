@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,6 +15,14 @@ class AuthRepository:
     return self.db.scalar(
       select(User).where(
         User.email == email.strip().lower(),
+        User.deleted_at.is_(None),
+      ),
+    )
+
+  def find_user_by_id(self, user_id: UUID) -> User | None:
+    return self.db.scalar(
+      select(User).where(
+        User.id == user_id,
         User.deleted_at.is_(None),
       ),
     )
