@@ -38,6 +38,7 @@ const translations: PageTranslations = {
     "My account": "My account",
     Overview: "Overview",
     Subscriptions: "Subscriptions",
+    "Pet profiles": "Pet profiles",
     Address: "Address",
     "Payment method": "Payment method",
     "Account overview": "Account overview",
@@ -73,6 +74,7 @@ const translations: PageTranslations = {
     "My account": "Tài khoản của tôi",
     Overview: "Tổng quan",
     Subscriptions: "Gói định kỳ",
+    "Pet profiles": "Hồ sơ thú cưng",
     Address: "Địa chỉ",
     "Payment method": "Phương thức thanh toán",
     "Account overview": "Tổng quan tài khoản",
@@ -106,6 +108,7 @@ const translations: PageTranslations = {
 const navigation = [
   { label: "Overview", to: "/account" },
   { label: "Subscriptions", to: "/account/subscriptions" },
+  { label: "Pet profiles", to: "/account/pets" },
   { label: "Address", to: "/account/addresses" },
   { label: "Payment method", to: "/account/payment-methods" },
 ] as const

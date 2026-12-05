@@ -43,6 +43,7 @@ const translations: PageTranslations = {
     "My account": "My account",
     Overview: "Overview",
     Subscriptions: "Subscriptions",
+    "Pet profiles": "Pet profiles",
     Address: "Address",
     "Payment method": "Payment method",
     "Saved addresses": "Saved addresses",
@@ -85,6 +86,7 @@ const translations: PageTranslations = {
     "My account": "Tài khoản của tôi",
     Overview: "Tổng quan",
     Subscriptions: "Gói định kỳ",
+    "Pet profiles": "Hồ sơ thú cưng",
     Address: "Địa chỉ",
     "Payment method": "Phương thức thanh toán",
     "Saved addresses": "Địa chỉ đã lưu",
@@ -139,6 +141,7 @@ const emptyAddressForm: AddressFormState = {
 const navigation = [
   { label: "Overview", to: "/account" },
   { label: "Subscriptions", to: "/account/subscriptions" },
+  { label: "Pet profiles", to: "/account/pets" },
   { label: "Address", to: "/account/addresses" },
   { label: "Payment method", to: "/account/payment-methods" },
 ] as const
