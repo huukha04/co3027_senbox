@@ -1,5 +1,6 @@
 import axios from "axios"
 import axiosInstance from "@/api/axiosInstance"
+import type { PageResponse } from "@/api/pagination"
 
 export type GroomingServiceStatus = "active" | "draft"
 
@@ -7,6 +8,9 @@ export type GroomingService = {
   id: string
   name: string
   description: string
+  image_url: string
+  image_attribution: string
+  image_source_url: string
   duration_minutes: number
   price_vnd: number
   branch_availability: string
@@ -33,6 +37,17 @@ export function getAdminGroomingServices(): Promise<GroomingService[]> {
     .then(({ data }) => data)
 }
 
+export function getAdminGroomingServicesPage(
+  limit: number,
+  offset: number,
+): Promise<PageResponse<GroomingService>> {
+  return axiosInstance
+    .get<PageResponse<GroomingService>>("/admin/grooming/services/page", {
+      params: { limit, offset },
+    })
+    .then(({ data }) => data)
+}
+
 export function createAdminGroomingService(
   payload: GroomingServicePayload,
 ): Promise<GroomingService> {
@@ -51,6 +66,12 @@ export function updateAdminGroomingService(
       payload,
     )
     .then(({ data }) => data)
+}
+
+export async function deleteAdminGroomingService(serviceId: string): Promise<void> {
+  await axiosInstance.delete(
+    `/admin/grooming/services/${encodeURIComponent(serviceId)}`,
+  )
 }
 
 export function getGroomingServiceErrorMessage(

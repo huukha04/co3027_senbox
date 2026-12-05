@@ -2,12 +2,14 @@ import { useEffect, useState, type SubmitEvent } from "react"
 import { Plus } from "lucide-react"
 import {
   createAdminGroomingService,
-  getAdminGroomingServices,
+  deleteAdminGroomingService,
+  getAdminGroomingServicesPage,
   getGroomingServiceErrorMessage,
   updateAdminGroomingService,
   type GroomingService,
   type GroomingServicePayload,
 } from "@/api/grooming-services"
+import { ServerPagination } from "@/components/common/server-pagination"
 import {
   useLanguage,
   useTranslations,
@@ -49,11 +51,20 @@ const translations: PageTranslations = {
     Active: "Active",
     Draft: "Draft",
     Edit: "Edit",
+    Delete: "Delete",
+    "Delete service": "Delete service",
+    "Delete this service?": "Delete this service?",
+    "This hides the service from new bookings while preserving past booking records.": "This hides the service from new bookings while preserving past booking records.",
+    "Could not delete grooming service.": "Could not delete grooming service.",
+    "Grooming service not found": "Grooming service not found",
     "Add a service": "Add a service",
     "Edit service": "Edit service",
     "Create a service that can be booked by customers.": "Create a service that can be booked by customers.",
     "Update the service details and availability.": "Update the service details and availability.",
     "Service name": "Service name",
+    "Service image URL": "Service image URL",
+    "Image attribution": "Image attribution",
+    "Image source URL": "Image source URL",
     Description: "Description",
     "Duration (minutes)": "Duration (minutes)",
     "Price (₫)": "Price (₫)",
@@ -84,11 +95,20 @@ const translations: PageTranslations = {
     Active: "Đang hoạt động",
     Draft: "Bản nháp",
     Edit: "Chỉnh sửa",
+    Delete: "Xóa",
+    "Delete service": "Xóa dịch vụ",
+    "Delete this service?": "Bạn muốn xóa dịch vụ này?",
+    "This hides the service from new bookings while preserving past booking records.": "Dịch vụ sẽ không còn được đặt mới; dữ liệu lịch sử vẫn được giữ lại.",
+    "Could not delete grooming service.": "Không thể xóa dịch vụ chăm sóc.",
+    "Grooming service not found": "Không tìm thấy dịch vụ chăm sóc.",
     "Add a service": "Thêm dịch vụ",
     "Edit service": "Chỉnh sửa dịch vụ",
     "Create a service that can be booked by customers.": "Tạo dịch vụ để khách hàng có thể đặt lịch.",
     "Update the service details and availability.": "Cập nhật thông tin và tình trạng dịch vụ.",
     "Service name": "Tên dịch vụ",
+    "Service image URL": "URL ảnh dịch vụ",
+    "Image attribution": "Thông tin ghi nguồn ảnh",
+    "Image source URL": "URL nguồn ảnh",
     Description: "Mô tả",
     "Duration (minutes)": "Thời lượng (phút)",
     "Price (₫)": "Giá (₫)",
@@ -109,12 +129,17 @@ const translations: PageTranslations = {
 const blankService: GroomingServicePayload = {
   name: "",
   description: "",
+  image_url: "",
+  image_attribution: "",
+  image_source_url: "",
   duration_minutes: 30,
   price_vnd: 0,
   branch_availability: "Managed by schedule",
   status: "active",
   display_order: 0,
 }
+
+const PAGE_SIZE = 20
 
 function formatPrice(price: number) {
   return `${price.toLocaleString("vi-VN")} ₫`
@@ -124,6 +149,8 @@ export default function GroomingServicesPage() {
   const { language } = useLanguage()
   const t = useTranslations(translations)
   const [services, setServices] = useState<GroomingService[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState("")
   const [saveError, setSaveError] = useState("")
@@ -131,13 +158,19 @@ export default function GroomingServicesPage() {
   const [refresh, setRefresh] = useState(0)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [serviceToDelete, setServiceToDelete] = useState<GroomingService | null>(null)
+  const [deleteError, setDeleteError] = useState("")
+  const [deleting, setDeleting] = useState(false)
   const [form, setForm] = useState<GroomingServicePayload>(blankService)
 
   useEffect(() => {
     let cancelled = false
-    getAdminGroomingServices()
+    getAdminGroomingServicesPage(PAGE_SIZE, page * PAGE_SIZE)
       .then((result) => {
-        if (!cancelled) setServices(result)
+        if (!cancelled) {
+          setServices(result.items)
+          setTotal(result.total)
+        }
       })
       .catch((error: unknown) => {
         if (!cancelled) {
@@ -155,7 +188,7 @@ export default function GroomingServicesPage() {
     return () => {
       cancelled = true
     }
-  }, [language, refresh])
+  }, [language, page, refresh])
 
   function retryServices() {
     setLoading(true)
@@ -165,7 +198,7 @@ export default function GroomingServicesPage() {
 
   function openCreate() {
     setEditingId(null)
-    setForm({ ...blankService, display_order: services.length })
+    setForm({ ...blankService, display_order: total })
     setSaveError("")
     setDialogOpen(true)
   }
@@ -175,6 +208,9 @@ export default function GroomingServicesPage() {
     setForm({
       name: service.name,
       description: service.description,
+      image_url: service.image_url,
+      image_attribution: service.image_attribution,
+      image_source_url: service.image_source_url,
       duration_minutes: service.duration_minutes,
       price_vnd: service.price_vnd,
       branch_availability: service.branch_availability,
@@ -191,22 +227,36 @@ export default function GroomingServicesPage() {
     setSaveError("")
     try {
       const payload = { ...form, name: form.name.trim() }
-      const saved = editingId
-        ? await updateAdminGroomingService(editingId, payload)
-        : await createAdminGroomingService(payload)
-      setServices((current) =>
-        [...current.filter((service) => service.id !== saved.id), saved]
-          .sort((left, right) =>
-            left.display_order - right.display_order
-            || left.created_at.localeCompare(right.created_at)
-            || left.id.localeCompare(right.id),
-          ),
-      )
+      if (editingId) {
+        await updateAdminGroomingService(editingId, payload)
+      } else {
+        await createAdminGroomingService(payload)
+      }
       setDialogOpen(false)
+      setLoading(true)
+      if (!editingId) setPage(0)
+      setRefresh((current) => current + 1)
     } catch (error: unknown) {
       setSaveError(getGroomingServiceErrorMessage(error, t("Could not save grooming service.")))
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function deleteService() {
+    if (!serviceToDelete) return
+    setDeleting(true)
+    setDeleteError("")
+    try {
+      await deleteAdminGroomingService(serviceToDelete.id)
+      setServiceToDelete(null)
+      setLoading(true)
+      if (services.length === 1 && page > 0) setPage((current) => current - 1)
+      setRefresh((current) => current + 1)
+    } catch (error: unknown) {
+      setDeleteError(t(getGroomingServiceErrorMessage(error, t("Could not delete grooming service."))))
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -247,6 +297,14 @@ export default function GroomingServicesPage() {
               className="grid min-w-0 gap-4 rounded-xl border-border p-4 shadow-none sm:grid-cols-[minmax(0,1fr)_auto]"
             >
               <div className="flex min-w-0 items-start gap-3">
+                {service.image_url && (
+                  <img
+                    src={service.image_url}
+                    alt=""
+                    loading="lazy"
+                    className="h-16 w-20 shrink-0 rounded-md object-cover"
+                  />
+                )}
                 <span className="mt-1 shrink-0 text-xs text-muted-foreground">{service.display_order}</span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -260,9 +318,22 @@ export default function GroomingServicesPage() {
                   </div>
                   <p className="mt-1 break-words text-sm text-muted-foreground">{service.description}</p>
                 </div>
-                <Button type="button" size="sm" variant="outline" onClick={() => openEdit(service)}>
-                  {t("Edit")}
-                </Button>
+                <div className="flex shrink-0 gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={() => openEdit(service)}>
+                    {t("Edit")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => {
+                      setDeleteError("")
+                      setServiceToDelete(service)
+                    }}
+                  >
+                    {t("Delete")}
+                  </Button>
+                </div>
               </div>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-3 text-sm sm:grid-cols-3 sm:border-0 sm:pt-0">
                 <div>
@@ -281,6 +352,18 @@ export default function GroomingServicesPage() {
             </Card>
           ))}
         </div>
+      )}
+      {!loading && !loadError && (
+        <ServerPagination
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={total}
+          onPageChange={(nextPage) => {
+            setLoadError("")
+            setLoading(true)
+            setPage(nextPage)
+          }}
+        />
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -302,6 +385,39 @@ export default function GroomingServicesPage() {
             <label className="grid gap-1.5 text-sm font-medium">
               {t("Description")}
               <Input value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium">
+              {t("Service image URL")}
+              <Input
+                type="url"
+                maxLength={2048}
+                value={form.image_url}
+                onChange={(event) => setForm((current) => ({ ...current, image_url: event.target.value }))}
+              />
+              {form.image_url && (
+                <img
+                  src={form.image_url}
+                  alt=""
+                  className="mt-1 h-32 w-full rounded-md object-cover"
+                />
+              )}
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium">
+              {t("Image attribution")}
+              <Input
+                maxLength={255}
+                value={form.image_attribution}
+                onChange={(event) => setForm((current) => ({ ...current, image_attribution: event.target.value }))}
+              />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium">
+              {t("Image source URL")}
+              <Input
+                type="url"
+                maxLength={2048}
+                value={form.image_source_url}
+                onChange={(event) => setForm((current) => ({ ...current, image_source_url: event.target.value }))}
+              />
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="grid gap-1.5 text-sm font-medium">
@@ -345,6 +461,32 @@ export default function GroomingServicesPage() {
             <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>{t("Cancel")}</Button>
             <Button type="submit" form="service-form" disabled={saving} className="bg-orange-500 text-white hover:bg-orange-600">
               {saving ? t("Saving...") : t("Save service")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={serviceToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setServiceToDelete(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("Delete service")}</DialogTitle>
+            <DialogDescription>
+              {t("Delete this service?")} {serviceToDelete?.name}
+              <span className="mt-2 block">{t("This hides the service from new bookings while preserving past booking records.")}</span>
+            </DialogDescription>
+          </DialogHeader>
+          {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={deleting} onClick={() => setServiceToDelete(null)}>
+              {t("Cancel")}
+            </Button>
+            <Button type="button" variant="destructive" disabled={deleting} onClick={() => void deleteService()}>
+              {deleting ? t("Saving...") : t("Delete")}
             </Button>
           </DialogFooter>
         </DialogContent>

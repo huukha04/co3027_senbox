@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from "react"
-import { Check, Clock3, Scissors, Sparkles, ChevronLeft, ChevronRight } from "lucide-react"
-import { Link } from "react-router-dom"
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  CreditCard,
+  Scissors,
+  Sparkles,
+} from "lucide-react"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import {
   cancelCustomerGroomingBooking,
-  createCustomerGroomingBooking,
   getCustomerAvailableDates,
   getCustomerAvailableSlots,
   getCustomerGroomingBookings,
@@ -15,6 +22,8 @@ import {
   type GroomingBranch,
 } from "@/api/grooming-bookings"
 import { getCustomerProfile, type CustomerProfile } from "@/api/customer-profile"
+import { getCustomerPets, type PetProfile } from "@/api/pet-profiles"
+import { createCheckout, getSavedPaymentIdFromError } from "@/api/orders"
 import {
   getCustomerGroomingServices,
   getGroomingServiceErrorMessage,
@@ -73,6 +82,12 @@ const translations: PageTranslations = {
     Date: "Date",
     "Available times": "Available times",
     "Remaining: {count}": "Remaining: {count}",
+    "Fully booked": "Fully booked",
+    "Checking availability...": "Checking availability...",
+    "No available dates for this service at this branch.": "No available dates for this service at this branch.",
+    "Choose another branch or service to find an open date.": "Choose another branch or service to find an open date.",
+    "{count} time slots available for {date}.": "{count} time slots available for {date}.",
+    "No time slots available for {date}. Choose another date, branch, or service.": "No time slots available for {date}. Choose another date, branch, or service.",
     "Times shown are available at {branch}.": "Times shown are available at {branch}.",
     "Booking note": "Booking note",
     "Add coat condition, behavior notes, or special requests...": "Add coat condition, behavior notes, or special requests...",
@@ -83,14 +98,18 @@ const translations: PageTranslations = {
     "Before your visit": "Before your visit",
     "Please arrive 10 minutes early. Bring {pet}'s vaccination record and mention any skin sensitivities.": "Please arrive 10 minutes early. Bring {pet}'s vaccination record and mention any skin sensitivities.",
     "Booking summary": "Booking summary",
+    "Contact information": "Contact information",
     Pet: "Pet",
     Location: "Location",
     "Date & time": "Date & time",
     "Total price": "Total price",
-    "Book appointment": "Book appointment",
-    "Are you sure?": "Are you sure?",
-    "Please review your appointment details before confirming.": "Please review your appointment details before confirming.",
-    "Confirm booking": "Confirm booking",
+    "Book appointment": "Book appointment and pay",
+    "Review and confirm appointment": "Review and confirm appointment",
+    "Please review your appointment details before confirming.": "Review the appointment details, then continue to secure PayOS payment. Availability is checked again before the booking is saved.",
+    "Payment method": "Payment method",
+    "PayOS online payment": "PayOS online payment",
+    "Grooming appointments are paid online with PayOS.": "Grooming appointments are paid online with PayOS.",
+    "Confirm booking": "Confirm and pay",
     "Back to edit": "Back to edit",
     "Cancel booking": "Cancel booking",
     "Cancellation reason": "Cancellation reason",
@@ -98,10 +117,18 @@ const translations: PageTranslations = {
     "Not provided": "Not provided",
     "Loading...": "Loading...",
     "Pet name": "Pet name",
+    "Choose pet": "Choose pet",
+    "Pet type": "Pet type",
+    Dog: "Dog",
+    Cat: "Cat",
+    "Add a pet before booking.": "Add a pet before booking.",
+    "Add pet": "Add pet",
+    "Could not load pets.": "Could not load pets.",
+    "Loading pets...": "Loading pets...",
     "Customer name": "Customer name",
     "Phone number": "Phone number",
     Email: "Email",
-    "Email (optional)": "Email (optional)",
+    "Email address": "Email address",
     "Choose date": "Choose date",
     "No branches available.": "No branches available.",
     "No available dates.": "No available dates.",
@@ -122,6 +149,7 @@ const translations: PageTranslations = {
     "Loading grooming services...": "Loading grooming services...",
     "Could not load grooming services.": "Could not load grooming services.",
     "No services are available yet.": "No services are available yet.",
+    "Image credit: {credit}": "Image credit: {credit}",
     "Previous services": "Previous services",
     "Next services": "Next services",
     Retry: "Retry",
@@ -146,6 +174,12 @@ const translations: PageTranslations = {
     Date: "Ngày",
     "Available times": "Khung giờ còn trống",
     "Remaining: {count}": "Còn: {count}",
+    "Fully booked": "Đã kín",
+    "Checking availability...": "Đang kiểm tra lịch trống...",
+    "No available dates for this service at this branch.": "Dịch vụ này hiện không có ngày trống tại chi nhánh.",
+    "Choose another branch or service to find an open date.": "Hãy chọn chi nhánh hoặc dịch vụ khác để tìm ngày còn lịch.",
+    "{count} time slots available for {date}.": "Còn {count} khung giờ vào ngày {date}.",
+    "No time slots available for {date}. Choose another date, branch, or service.": "Ngày {date} đã hết khung giờ. Hãy chọn ngày, chi nhánh hoặc dịch vụ khác.",
     "Times shown are available at {branch}.": "Các khung giờ này còn trống tại {branch}.",
     "Booking note": "Ghi chú đặt lịch",
     "Add coat condition, behavior notes, or special requests...": "Ghi chú tình trạng lông, hành vi hoặc yêu cầu đặc biệt...",
@@ -156,14 +190,18 @@ const translations: PageTranslations = {
     "Before your visit": "Trước buổi hẹn",
     "Please arrive 10 minutes early. Bring {pet}'s vaccination record and mention any skin sensitivities.": "Vui lòng đến trước 10 phút. Mang theo sổ tiêm của {pet} và thông báo nếu bé có da nhạy cảm.",
     "Booking summary": "Tóm tắt lịch hẹn",
+    "Contact information": "Thông tin khách hàng",
     Pet: "Thú cưng",
     Location: "Địa điểm",
     "Date & time": "Ngày & giờ",
     "Total price": "Tổng giá",
-    "Book appointment": "Đặt lịch hẹn",
-    "Are you sure?": "Bạn có chắc chắn?",
-    "Please review your appointment details before confirming.": "Vui lòng xác nhận lại thông tin lịch hẹn.",
-    "Confirm booking": "Xác nhận đặt lịch",
+    "Book appointment": "Đặt lịch và thanh toán",
+    "Review and confirm appointment": "Kiểm tra và xác nhận lịch hẹn",
+    "Please review your appointment details before confirming.": "Vui lòng kiểm tra thông tin lịch hẹn, sau đó tiếp tục thanh toán an toàn qua PayOS. Khung giờ sẽ được kiểm tra lại trước khi lưu lịch.",
+    "Payment method": "Phương thức thanh toán",
+    "PayOS online payment": "Thanh toán trực tuyến qua PayOS",
+    "Grooming appointments are paid online with PayOS.": "Lịch chăm sóc thú cưng được thanh toán trực tuyến qua PayOS.",
+    "Confirm booking": "Xác nhận thanh toán",
     "Back to edit": "Quay lại chỉnh sửa",
     "Cancel booking": "Hủy lịch",
     "Cancellation reason": "Lý do hủy",
@@ -171,10 +209,18 @@ const translations: PageTranslations = {
     "Not provided": "Chưa cung cấp",
     "Loading...": "Đang xử lý...",
     "Pet name": "Tên thú cưng",
+    "Choose pet": "Chọn thú cưng",
+    "Pet type": "Loài thú cưng",
+    Dog: "Chó",
+    Cat: "Mèo",
+    "Add a pet before booking.": "Hãy thêm thú cưng trước khi đặt lịch.",
+    "Add pet": "Thêm thú cưng",
+    "Could not load pets.": "Không thể tải thú cưng.",
+    "Loading pets...": "Đang tải thú cưng...",
     "Customer name": "Họ tên",
     "Phone number": "Số điện thoại",
     Email: "Email",
-    "Email (optional)": "Email (không bắt buộc)",
+    "Email address": "Email",
     "Choose date": "Chọn ngày",
     "No branches available.": "Chưa có chi nhánh nào.",
     "No available dates.": "Chưa có ngày nào mở lịch.",
@@ -195,6 +241,7 @@ const translations: PageTranslations = {
     "Loading grooming services...": "Đang tải dịch vụ chăm sóc...",
     "Could not load grooming services.": "Không thể tải dịch vụ chăm sóc.",
     "No services are available yet.": "Hiện chưa có dịch vụ nào.",
+    "Image credit: {credit}": "Ảnh: {credit}",
     "Previous services": "Dịch vụ trước",
     "Next services": "Dịch vụ tiếp theo",
     Retry: "Thử lại",
@@ -217,7 +264,7 @@ function BookingSelect({
   const t = useTranslations(translations)
   const selectedLabel = options.find((option) => option.value === value)?.label
   return (
-    <label className="block text-xs font-medium uppercase text-muted-foreground">
+    <label className="block text-xs font-semibold uppercase tracking-wide text-foreground/80">
       {t(label)}
       <Select
         value={value}
@@ -225,7 +272,7 @@ function BookingSelect({
           if (nextValue) onChange(nextValue)
         }}
       >
-        <SelectTrigger className={`mt-2 h-11 w-full rounded-none bg-background px-3 text-sm font-medium normal-case text-foreground ${emphasized ? "border-[#fb4b1f]" : ""}`}>
+        <SelectTrigger className={`mt-2 h-11 w-full rounded-none border-foreground/25 bg-background px-3 text-sm font-medium normal-case text-foreground ${emphasized ? "border-[#fb4b1f]" : ""}`}>
           <SelectValue>{selectedLabel}</SelectValue>
         </SelectTrigger>
         <SelectContent>
@@ -253,6 +300,8 @@ function formatLocalDate(value: Date) {
 export default function CustomerGroomingPage() {
   const { language } = useLanguage()
   const { user } = useCustomerAuth()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const t = useTranslations(translations)
   const [services, setServices] = useState<GroomingService[]>([])
   const [branches, setBranches] = useState<GroomingBranch[]>([])
@@ -271,7 +320,11 @@ export default function CustomerGroomingPage() {
   const [selectedSlotId, setSelectedSlotId] = useState("")
   const [availabilityLoading, setAvailabilityLoading] = useState(false)
   const [availabilityError, setAvailabilityError] = useState("")
-  const [petName, setPetName] = useState("")
+  const [pets, setPets] = useState<PetProfile[]>([])
+  const [selectedPetId, setSelectedPetId] = useState("")
+  const [petsLoading, setPetsLoading] = useState(Boolean(user))
+  const [petsError, setPetsError] = useState("")
+  const [guestSpecies, setGuestSpecies] = useState<"DOG" | "CAT">("DOG")
   const [customerName, setCustomerName] = useState("")
   const [customerPhone, setCustomerPhone] = useState("")
   const [customerEmail, setCustomerEmail] = useState("")
@@ -284,9 +337,18 @@ export default function CustomerGroomingPage() {
   const [bookingsLoading, setBookingsLoading] = useState(Boolean(user))
   const [bookingsError, setBookingsError] = useState("")
   const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null)
+  const selectedPet = pets.find((pet) => pet.id === selectedPetId) ?? null
+  const petName = user
+    ? selectedPet?.name ?? ""
+    : t(guestSpecies === "DOG" ? "Dog" : "Cat")
   const service = services.find((item) => item.id === selectedServiceId) ?? null
   const branch = branches.find((item) => item.id === selectedBranchId) ?? null
-  const selectedSlot = availableSlots.find((slot) => slot.id === selectedSlotId) ?? null
+  const selectedSlot =
+    availableSlots.find((slot) => slot.id === selectedSlotId && slot.remaining > 0) ?? null
+  const availableSlotCount = availableSlots.filter((slot) => slot.remaining > 0).length
+  const bookingCustomerName = user ? (profile?.full_name.trim() ?? "") : customerName.trim()
+  const bookingCustomerPhone = user ? (profile?.phone.trim() ?? "") : customerPhone.trim()
+  const bookingCustomerEmail = customerEmail.trim() || user?.email || ""
   const carouselRef = useRef<HTMLDivElement>(null)
   const serviceOptions = services.map((item) => ({ value: item.id, label: item.name }))
   const branchOptions = branches.map((item) => ({ value: item.id, label: item.name }))
@@ -294,6 +356,47 @@ export default function CustomerGroomingPage() {
     value: item,
     label: new Date(`${item}T00:00:00`).toLocaleDateString(language === "vi" ? "vi-VN" : "en-US"),
   }))
+  const petOptions = pets.map((pet) => ({
+    value: pet.id,
+    label: `${pet.name} · ${t(pet.species === "DOG" ? "Dog" : "Cat")}`,
+  }))
+  const speciesOptions = [
+    { value: "DOG", label: t("Dog") },
+    { value: "CAT", label: t("Cat") },
+  ]
+
+  useEffect(() => {
+    if (user?.email) {
+      setCustomerEmail((current) => current || user.email)
+    }
+  }, [user?.email])
+
+  useEffect(() => {
+    if (!user || searchParams.get("resume") !== "1") return
+    const savedDraft = sessionStorage.getItem("senbox_grooming_draft")
+    if (!savedDraft) return
+    try {
+      const draft: unknown = JSON.parse(savedDraft)
+      if (typeof draft !== "object" || draft === null) {
+        throw new Error("Invalid grooming booking draft")
+      }
+      const values = draft as Record<string, unknown>
+      if (values.petSpecies === "DOG" || values.petSpecies === "CAT") setGuestSpecies(values.petSpecies)
+      if (typeof values.petId === "string") setSelectedPetId(values.petId)
+      if (typeof values.note === "string") setNote(values.note)
+      if (typeof values.branchId === "string") setSelectedBranchId(values.branchId)
+      if (typeof values.serviceId === "string") setSelectedServiceId(values.serviceId)
+      if (typeof values.date === "string") setSelectedDate(values.date)
+      if (typeof values.slotId === "string") setSelectedSlotId(values.slotId)
+      if (typeof values.customerName === "string") setCustomerName(values.customerName)
+      if (typeof values.customerPhone === "string") setCustomerPhone(values.customerPhone)
+      if (typeof values.customerEmail === "string") setCustomerEmail(values.customerEmail)
+      sessionStorage.removeItem("senbox_grooming_draft")
+    } catch (error: unknown) {
+      console.error("Could not restore the guest grooming booking draft.", error)
+      setBookingError(t("Availability could not be loaded."))
+    }
+  }, [user, searchParams, language])
 
   useEffect(() => {
     let cancelled = false
@@ -348,6 +451,41 @@ export default function CustomerGroomingPage() {
       cancelled = true
     }
   }, [language])
+
+  useEffect(() => {
+    let cancelled = false
+    if (!user) {
+      setPets([])
+      setPetsLoading(false)
+      setPetsError("")
+      return () => {
+        cancelled = true
+      }
+    }
+
+    setPetsLoading(true)
+    setPetsError("")
+    getCustomerPets()
+      .then((loadedPets) => {
+        if (cancelled) return
+        setPets(loadedPets)
+        setSelectedPetId((current) =>
+          loadedPets.some((pet) => pet.id === current) ? current : loadedPets[0]?.id ?? "",
+        )
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          console.error("Could not load customer pets.", error)
+          setPetsError(t("Could not load pets."))
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPetsLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id, language])
 
   useEffect(() => {
     let cancelled = false
@@ -462,7 +600,9 @@ export default function CustomerGroomingPage() {
         if (cancelled) return
         setAvailableSlots(slots)
         setSelectedSlotId((current) =>
-          slots.some((slot) => slot.id === current) ? current : slots[0]?.id ?? "",
+          slots.some((slot) => slot.id === current && slot.remaining > 0)
+            ? current
+            : slots.find((slot) => slot.remaining > 0)?.id ?? "",
         )
       })
       .catch((error: unknown) => {
@@ -481,72 +621,42 @@ export default function CustomerGroomingPage() {
   }, [selectedBranchId, selectedServiceId, selectedDate, language])
 
   async function submitBooking() {
-    if (!service || !branch || !selectedSlot || !petName.trim()) return
+    if (!service || !branch || !selectedSlot || selectedSlot.remaining <= 0 || !petName.trim()) return
+    if (user && !selectedPet) return
+    if (!bookingCustomerName || !bookingCustomerPhone || !bookingCustomerEmail) {
+      setBookingError(t("Profile information is incomplete."))
+      return
+    }
     setIsBooking(true)
     setBookingError("")
     setNotice("")
     try {
-      const booking = await createCustomerGroomingBooking({
-        slot_id: selectedSlot.id,
-        pet_name: petName.trim(),
-        note,
-        ...(user
-          ? {}
-          : {
-              customer_name: customerName,
-              customer_phone: customerPhone,
-              customer_email: customerEmail || undefined,
-            }),
+      const payment = await createCheckout({
+        payment_method: "PAYOS",
+        customer_email: bookingCustomerEmail,
+        grooming: {
+          slot_id: selectedSlot.id,
+          pet_name: petName.trim(),
+          note,
+          customer_name: bookingCustomerName,
+          customer_phone: bookingCustomerPhone,
+          customer_email: bookingCustomerEmail,
+        },
       })
+      sessionStorage.removeItem("senbox_grooming_draft")
       setIsBookingConfirmationOpen(false)
-      setNotice(t("Booking confirmed. Your appointment details are below."))
-      setAvailabilityLoading(true)
-      setAvailabilityError("")
-      try {
-        const refreshedSlots = await getCustomerAvailableSlots(
-          branch.id,
-          service.id,
-          selectedDate,
-        )
-        setAvailableSlots(refreshedSlots)
-        setSelectedSlotId((current) =>
-          refreshedSlots.some((slot) => slot.id === current) ? current : "",
-        )
-      } catch (refreshError: unknown) {
-        setAvailabilityError(
-          getGroomingBookingErrorMessage(
-            refreshError,
-            t("Availability could not be loaded."),
-          ),
-        )
-      } finally {
-        setAvailabilityLoading(false)
-      }
-
-      if (user) {
-        setBookingsLoading(true)
-        setBookingsError("")
-        try {
-          setBookings(await getCustomerGroomingBookings())
-        } catch (refreshError: unknown) {
-          setBookings((current) => [
-            booking,
-            ...current.filter((item) => item.id !== booking.id),
-          ])
-          setBookingsError(
-            getGroomingBookingErrorMessage(
-              refreshError,
-              t("Appointment information could not be refreshed."),
-            ),
-          )
-        } finally {
-          setBookingsLoading(false)
-        }
-      }
+      navigate(`/payment/${encodeURIComponent(payment.id)}`)
     } catch (error: unknown) {
-      setBookingError(
-        getGroomingBookingErrorMessage(error, t("Availability could not be loaded.")),
-      )
+      const savedPaymentId = getSavedPaymentIdFromError(error)
+      if (savedPaymentId) {
+        sessionStorage.removeItem("senbox_grooming_draft")
+        setIsBookingConfirmationOpen(false)
+        navigate(`/payment/${encodeURIComponent(savedPaymentId)}`)
+      } else {
+        setBookingError(
+          getGroomingBookingErrorMessage(error, t("Availability could not be loaded.")),
+        )
+      }
     } finally {
       setIsBooking(false)
     }
@@ -577,9 +687,9 @@ export default function CustomerGroomingPage() {
           )
           setAvailableSlots(refreshedSlots)
           setSelectedSlotId((current) =>
-            refreshedSlots.some((slot) => slot.id === current)
+            refreshedSlots.some((slot) => slot.id === current && slot.remaining > 0)
               ? current
-              : refreshedSlots[0]?.id ?? "",
+              : refreshedSlots.find((slot) => slot.remaining > 0)?.id ?? "",
           )
         } catch (error: unknown) {
           setAvailabilityError(
@@ -643,7 +753,7 @@ export default function CustomerGroomingPage() {
           </p>
           <a
             href="#choose-service"
-            className="mt-5 inline-flex w-fit items-center gap-2 border border-[#fb4b1f] bg-white px-5 py-3 text-sm font-medium text-[#fb4b1f] transition hover:bg-orange-50"
+            className="mt-5 inline-flex w-fit items-center gap-2 rounded-lg border border-[#fb4b1f] bg-white px-5 py-3 text-sm font-medium text-[#fb4b1f] transition hover:bg-orange-50"
           >
             {t("Explore services")} <Sparkles size={16} aria-hidden="true" />
           </a>
@@ -724,12 +834,19 @@ export default function CustomerGroomingPage() {
                   }}
                   className="w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fb4b1f]"
                 >
-                  <span
-                    className={`flex h-12 items-center justify-center ${
-                      selected ? "bg-background text-[#fb4b1f]" : "bg-muted text-muted-foreground"
-                    }`}
-                  >
-                    {selected ? <Scissors size={20} /> : <Sparkles size={20} />}
+                  <span className="block h-36 overflow-hidden rounded-sm bg-muted">
+                    {item.image_url ? (
+                      <img
+                        src={item.image_url}
+                        alt=""
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-full items-center justify-center text-muted-foreground">
+                        {selected ? <Scissors size={24} /> : <Sparkles size={24} />}
+                      </span>
+                    )}
                   </span>
                   <span className="mt-3 block font-semibold">{item.name}</span>
                   <span className="mt-1 block text-xs text-muted-foreground">
@@ -742,6 +859,16 @@ export default function CustomerGroomingPage() {
                     {formatPrice(item.price_vnd, language)}
                   </span>
                 </button>
+                {item.image_attribution && item.image_source_url && (
+                  <a
+                    href={item.image_source_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 block text-xs text-muted-foreground underline-offset-4 hover:underline"
+                  >
+                    {t("Image credit: {credit}", { credit: item.image_attribution })}
+                  </a>
+                )}
               </Card>
             )
           })}
@@ -765,16 +892,36 @@ export default function CustomerGroomingPage() {
           </CardHeader>
 
           <CardContent className="mt-5 grid gap-4 p-0 sm:grid-cols-2">
-            <label className="block text-xs font-medium uppercase text-muted-foreground">
-              {t("Pet name")}
-              <Input
-                required
-                maxLength={120}
-                value={petName}
-                onChange={(event) => setPetName(event.target.value)}
-                className="mt-2 h-11 rounded-none px-3 text-sm font-medium"
+            {user ? (
+              petsLoading ? (
+                <p className="text-sm text-muted-foreground">{t("Loading pets...")}</p>
+              ) : petsError ? (
+                <p role="alert" className="text-sm text-destructive">{petsError}</p>
+              ) : pets.length === 0 ? (
+                <div className="text-sm">
+                  <p>{t("Add a pet before booking.")}</p>
+                  <Link to="/pet-profile/create" className="mt-1 inline-block font-medium text-[#fb4b1f] underline">
+                    {t("Add pet")}
+                  </Link>
+                </div>
+              ) : (
+                <BookingSelect
+                  label="Choose pet"
+                  value={selectedPetId}
+                  options={petOptions}
+                  onChange={setSelectedPetId}
+                />
+              )
+            ) : (
+              <BookingSelect
+                label="Pet type"
+                value={guestSpecies}
+                options={speciesOptions}
+                onChange={(value) => {
+                  if (value === "DOG" || value === "CAT") setGuestSpecies(value)
+                }}
               />
-            </label>
+            )}
             <BookingSelect
               label="Select service"
               value={selectedServiceId}
@@ -806,57 +953,106 @@ export default function CustomerGroomingPage() {
               options={dateOptions}
               onChange={(value) => {
                 setSelectedDate(value)
+                setAvailabilityError("")
                 setNotice("")
               }}
             />
           </CardContent>
 
           <fieldset className="mt-5">
-            <legend className="text-xs font-medium uppercase text-muted-foreground">
+            <legend className="text-xs font-semibold uppercase tracking-wide text-foreground/80">
               {t("Available times")}
             </legend>
+            {availabilityLoading && (
+              <p
+                role="status"
+                className="mt-3 flex items-center gap-2 border border-border bg-muted/40 p-3 text-sm font-medium text-foreground"
+              >
+                <Clock3 aria-hidden="true" className="size-4 animate-pulse" />
+                {t("Checking availability...")}
+              </p>
+            )}
+            {!availabilityLoading && availabilityError && (
+              <p
+                role="alert"
+                className="mt-3 border border-destructive/40 bg-destructive/5 p-3 text-sm font-medium text-destructive"
+              >
+                {availabilityError}
+              </p>
+            )}
+            {!availabilityLoading && !availabilityError && selectedBranchId && selectedServiceId && !selectedDate && availableDates.length === 0 && (
+              <div
+                role="status"
+                className="mt-3 border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground"
+              >
+                <p className="font-semibold">{t("No available dates for this service at this branch.")}</p>
+                <p className="mt-1 text-muted-foreground">{t("Choose another branch or service to find an open date.")}</p>
+              </div>
+            )}
+            {!availabilityLoading && !availabilityError && selectedDate && (
+              <p
+                role="status"
+                className={`mt-3 flex items-center gap-2 border p-3 text-sm font-semibold ${
+                  availableSlotCount > 0
+                    ? "border-emerald-600/30 bg-emerald-600/10 text-emerald-800 dark:text-emerald-300"
+                    : "border-amber-500/40 bg-amber-500/10 text-foreground"
+                }`}
+              >
+                {availableSlotCount > 0 ? (
+                  <Check aria-hidden="true" className="size-4 shrink-0" />
+                ) : (
+                  <Clock3 aria-hidden="true" className="size-4 shrink-0" />
+                )}
+                {availableSlotCount > 0
+                  ? t("{count} time slots available for {date}.", {
+                      count: availableSlotCount,
+                      date: dateOptions.find((option) => option.value === selectedDate)?.label ?? selectedDate,
+                    })
+                  : t("No time slots available for {date}. Choose another date, branch, or service.", {
+                      date: dateOptions.find((option) => option.value === selectedDate)?.label ?? selectedDate,
+                    })}
+              </p>
+            )}
             <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
               {availableSlots.map((slot) => (
                 <button
                   key={slot.id}
                   type="button"
+                  disabled={slot.remaining <= 0}
                   aria-pressed={slot.id === selectedSlotId}
+                  aria-label={`${slot.starts_at.slice(0, 5)} · ${
+                    slot.remaining > 0
+                      ? t("Remaining: {count}", { count: slot.remaining })
+                      : t("Fully booked")
+                  }`}
                   onClick={() => {
                     setSelectedSlotId(slot.id)
                     setNotice("")
                   }}
                   className={`flex min-h-14 flex-col items-center justify-center gap-1 border px-1 py-2 text-sm transition ${
-                    slot.id === selectedSlotId
+                    slot.id === selectedSlotId && slot.remaining > 0
                       ? "border-[#fb4b1f] bg-[#fb4b1f] font-semibold text-white"
-                      : "border-border bg-background text-foreground hover:border-[#fb4b1f]"
+                      : slot.remaining > 0
+                        ? "border-border bg-background text-foreground hover:border-[#fb4b1f]"
+                        : "cursor-not-allowed border-border bg-muted/60 text-muted-foreground"
                   }`}
                 >
-                   <span className="font-semibold">{slot.starts_at.slice(0, 5)}</span>
-                   <span
-                     className={`rounded-full px-2 py-0.5 text-[11px] font-medium leading-none ${
-                       slot.id === selectedSlotId
-                         ? "bg-white/20 text-white"
-                         : "bg-muted text-muted-foreground"
-                     }`}
-                   >
-                     {t("Remaining: {count}", { count: slot.remaining })}
-                   </span>
+                  <span className="font-semibold">{slot.starts_at.slice(0, 5)}</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium leading-none ${
+                      slot.id === selectedSlotId && slot.remaining > 0
+                        ? "bg-white/20 text-white"
+                        : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    {slot.remaining > 0
+                      ? t("Remaining: {count}", { count: slot.remaining })
+                      : t("Fully booked")}
+                  </span>
                 </button>
               ))}
             </div>
-            {availabilityLoading && (
-              <p className="mt-2 text-xs text-muted-foreground">{t("Loading grooming services...")}</p>
-            )}
-            {!availabilityLoading && availableDates.length === 0 && (
-              <p className="mt-2 text-xs text-muted-foreground">{t("No available dates.")}</p>
-            )}
-            {!availabilityLoading && availableDates.length > 0 && availableSlots.length === 0 && (
-              <p className="mt-2 text-xs text-muted-foreground">{t("No available times for this service.")}</p>
-            )}
-            {availabilityError && (
-              <p role="alert" className="mt-2 text-xs text-destructive">{availabilityError}</p>
-            )}
-            {branch && (
+            {branch && availableSlotCount > 0 && (
               <p className="mt-2 text-xs text-muted-foreground">
                 <Clock3 className="mr-1 inline size-3.5" />
                 {t("Times shown are available at {branch}.", { branch: branch.name })}
@@ -864,90 +1060,23 @@ export default function CustomerGroomingPage() {
             )}
           </fieldset>
 
-          {user ? (
-            profileLoading ? (
-              <p className="mt-5 text-sm text-muted-foreground">{t("Loading profile...")}</p>
-            ) : profile ? (
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                <label className="block text-xs font-medium uppercase text-muted-foreground">
-                  {t("Customer name")}
-                  <Input
-                    readOnly
-                    value={profile.full_name}
-                    className="mt-2 h-11 rounded-none px-3 text-sm font-medium normal-case text-foreground"
-                  />
-                </label>
-                <label className="block text-xs font-medium uppercase text-muted-foreground">
-                  {t("Phone number")}
-                  <Input
-                    readOnly
-                    value={profile.phone}
-                    className="mt-2 h-11 rounded-none px-3 text-sm font-medium normal-case text-foreground"
-                  />
-                </label>
-                <label className="block text-xs font-medium uppercase text-muted-foreground sm:col-span-2">
-                  {t("Email")}
-                  <Input
-                    readOnly
-                    type="email"
-                    value={user.email}
-                    className="mt-2 h-11 rounded-none px-3 text-sm font-medium normal-case text-foreground"
-                  />
-                </label>
-              </div>
-            ) : (
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span>{profileError || t("Save your name and phone in Account Overview before booking.")}</span>
-                <Link to="/account" className="font-medium text-[#fb4b1f] underline">
-                  {t("Manage profile")}
-                </Link>
-              </div>
-            )
-          ) : (
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <label className="block text-xs font-medium uppercase text-muted-foreground">
-                {t("Customer name")}
-                <Input
-                  required
-                  maxLength={120}
-                  value={customerName}
-                  onChange={(event) => setCustomerName(event.target.value)}
-                  className="mt-2 h-11 rounded-none px-3 text-sm font-medium"
-                />
-              </label>
-              <label className="block text-xs font-medium uppercase text-muted-foreground">
-                {t("Phone number")}
-                <Input
-                  required
-                  type="tel"
-                  minLength={6}
-                  maxLength={32}
-                  value={customerPhone}
-                  onChange={(event) => setCustomerPhone(event.target.value)}
-                  className="mt-2 h-11 rounded-none px-3 text-sm font-medium"
-                />
-              </label>
-              <label className="block text-xs font-medium uppercase text-muted-foreground sm:col-span-2">
-                {t("Email (optional)")}
-                <Input
-                  type="email"
-                  maxLength={255}
-                  value={customerEmail}
-                  onChange={(event) => setCustomerEmail(event.target.value)}
-                  className="mt-2 h-11 rounded-none px-3 text-sm font-medium"
-                />
-              </label>
+          {user && !profileLoading && (!profile || !bookingCustomerName || !bookingCustomerPhone) && (
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>{profileError || t("Save your name and phone in Account Overview before booking.")}</span>
+              <Link to="/account" className="font-medium text-[#fb4b1f] underline">
+                {t("Manage profile")}
+              </Link>
             </div>
           )}
 
-          <label className="mt-5 block text-xs font-medium uppercase text-muted-foreground">
+          <label className="mt-5 block text-xs font-semibold uppercase tracking-wide text-foreground/80">
             {t("Booking note")}
             <textarea
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder={t("Add coat condition, behavior notes, or special requests...")}
               rows={3}
-              className="mt-2 w-full resize-y rounded-md border border-input bg-background p-3 text-sm font-normal normal-case text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="mt-2 w-full resize-y rounded-md border border-foreground/25 bg-background p-3 text-sm font-normal normal-case text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             />
           </label>
 
@@ -955,15 +1084,15 @@ export default function CustomerGroomingPage() {
             <h3 className="font-semibold">{t("{service} details", { service: service.name })}</h3>
             <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
               <div>
-                <span className="block text-xs uppercase text-muted-foreground">{t("Duration")}</span>
+                <span className="block text-xs font-medium uppercase text-foreground/75">{t("Duration")}</span>
                 <span className="mt-1 block font-medium">{t("{minutes} minutes", { minutes: service.duration_minutes })}</span>
               </div>
               <div>
-                <span className="block text-xs uppercase text-muted-foreground">{t("Price")}</span>
+                <span className="block text-xs font-medium uppercase text-foreground/75">{t("Price")}</span>
                 <span className="mt-1 block font-medium text-[#fb4b1f]">{formatPrice(service.price_vnd, language)}</span>
               </div>
             </div>
-            <p className="mt-4 text-xs font-medium uppercase text-muted-foreground">{t("Before your visit")}</p>
+            <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-foreground/80">{t("Before your visit")}</p>
             <p className="mt-2 text-sm leading-6">
               {t("Please arrive 10 minutes early. Bring {pet}'s vaccination record and mention any skin sensitivities.", { pet: petName })}
             </p>
@@ -976,14 +1105,14 @@ export default function CustomerGroomingPage() {
           </CardHeader>
           <CardContent className="p-0">
           <dl className="mt-5 space-y-4 text-sm">
-            <div><dt className="text-xs uppercase text-muted-foreground">{t("Pet")}</dt><dd className="mt-1 font-medium">{petName || "—"}</dd></div>
-            <div><dt className="text-xs uppercase text-muted-foreground">{t("Service")}</dt><dd className="mt-1 font-medium">{service.name}</dd></div>
-            <div><dt className="text-xs uppercase text-muted-foreground">{t("Location")}</dt><dd className="mt-1 font-medium">{branch?.name ?? "—"}</dd></div>
-            <div><dt className="text-xs uppercase text-muted-foreground">{t("Date & time")}</dt><dd className="mt-1 font-medium">{selectedDate || "—"} · {selectedSlot?.starts_at.slice(0, 5) ?? "—"}</dd></div>
-            <div><dt className="text-xs uppercase text-muted-foreground">{t("Duration")}</dt><dd className="mt-1 font-medium">{t("{minutes} minutes", { minutes: service.duration_minutes })}</dd></div>
+            <div><dt className="text-xs font-medium uppercase text-foreground/75">{t("Pet")}</dt><dd className="mt-1 font-medium">{petName || "—"}</dd></div>
+            <div><dt className="text-xs font-medium uppercase text-foreground/75">{t("Service")}</dt><dd className="mt-1 font-medium">{service.name}</dd></div>
+            <div><dt className="text-xs font-medium uppercase text-foreground/75">{t("Location")}</dt><dd className="mt-1 font-medium">{branch?.name ?? "—"}</dd></div>
+            <div><dt className="text-xs font-medium uppercase text-foreground/75">{t("Date & time")}</dt><dd className="mt-1 font-medium">{selectedDate || "—"} · {selectedSlot?.starts_at.slice(0, 5) ?? "—"}</dd></div>
+            <div><dt className="text-xs font-medium uppercase text-foreground/75">{t("Duration")}</dt><dd className="mt-1 font-medium">{t("{minutes} minutes", { minutes: service.duration_minutes })}</dd></div>
           </dl>
           <div className="mt-5 border-t border-border pt-4">
-            <span className="text-xs uppercase text-muted-foreground">{t("Total price")}</span>
+            <span className="text-xs font-medium uppercase text-foreground/75">{t("Total price")}</span>
             <p className="mt-1 text-2xl font-bold text-[#fb4b1f]">{formatPrice(service.price_vnd, language)}</p>
           </div>
           {notice && (
@@ -1006,9 +1135,12 @@ export default function CustomerGroomingPage() {
               isBooking
               || !branch
               || !selectedSlot
+              || selectedSlot.remaining <= 0
               || !petName.trim()
+              || petsLoading
+              || Boolean(petsError)
               || profileLoading
-              || (user ? !profile : !customerName.trim() || !customerPhone.trim())
+              || Boolean(user && (!profile || !bookingCustomerName || !bookingCustomerPhone))
             }
             className="mt-5 h-11 w-full rounded-none bg-[#fb4b1f] text-white hover:bg-[#e64018]"
           >
@@ -1029,26 +1161,82 @@ export default function CustomerGroomingPage() {
           if (!isBooking) setIsBookingConfirmationOpen(open)
         }}
       >
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{t("Are you sure?")}</DialogTitle>
+            <DialogTitle>{t("Review and confirm appointment")}</DialogTitle>
             <DialogDescription>
               {t("Please review your appointment details before confirming.")}
             </DialogDescription>
           </DialogHeader>
-          <dl className="grid gap-3 rounded-md bg-muted/50 p-4 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-xs text-muted-foreground">{t("Customer name")}</dt>
-              <dd className="mt-1 font-medium">{user ? profile?.full_name : customerName}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">{t("Phone number")}</dt>
-              <dd className="mt-1 font-medium">{user ? profile?.phone : customerPhone}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">{t("Email")}</dt>
-              <dd className="mt-1 font-medium">{user?.email || customerEmail || t("Not provided")}</dd>
-            </div>
+          <section className="rounded-md bg-muted/50 p-4">
+            <h3 className="mb-3 text-sm font-semibold">{t("Contact information")}</h3>
+            {user ? (
+              <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs text-muted-foreground">{t("Customer name")}</dt>
+                  <dd className="mt-1 font-medium">{profile?.full_name || "—"}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">{t("Phone number")}</dt>
+                  <dd className="mt-1 font-medium">{profile?.phone || "—"}</dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="grid gap-1.5 text-xs font-medium text-foreground">
+                    {t("Email address")}
+                    <Input
+                      required
+                      type="email"
+                      maxLength={255}
+                      autoComplete="email"
+                      value={customerEmail}
+                      onChange={(event) => setCustomerEmail(event.target.value)}
+                      className="h-10 text-sm"
+                    />
+                  </label>
+                </div>
+              </dl>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="grid gap-1.5 text-xs font-medium text-foreground">
+                  {t("Customer name")}
+                  <Input
+                    required
+                    maxLength={120}
+                    autoComplete="name"
+                    value={customerName}
+                    onChange={(event) => setCustomerName(event.target.value)}
+                    className="h-10 text-sm"
+                  />
+                </label>
+                <label className="grid gap-1.5 text-xs font-medium text-foreground">
+                  {t("Phone number")}
+                  <Input
+                    required
+                    type="tel"
+                    minLength={6}
+                    maxLength={32}
+                    autoComplete="tel"
+                    value={customerPhone}
+                    onChange={(event) => setCustomerPhone(event.target.value)}
+                    className="h-10 text-sm"
+                  />
+                </label>
+                <label className="grid gap-1.5 text-xs font-medium text-foreground sm:col-span-2">
+                  {t("Email address")}
+                  <Input
+                    required
+                    type="email"
+                    maxLength={255}
+                    autoComplete="email"
+                    value={customerEmail}
+                    onChange={(event) => setCustomerEmail(event.target.value)}
+                    className="h-10 text-sm"
+                  />
+                </label>
+              </div>
+            )}
+          </section>
+          <dl className="grid gap-3 rounded-md border border-border p-4 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-xs text-muted-foreground">{t("Pet")}</dt>
               <dd className="mt-1 font-medium">{petName}</dd>
@@ -1074,6 +1262,16 @@ export default function CustomerGroomingPage() {
               </dd>
             </div>
           </dl>
+          <div className="flex items-start gap-3 rounded-md border border-primary/30 bg-primary/5 p-3">
+            <CreditCard aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">{t("Payment method")}</p>
+              <p className="mt-1 font-semibold">{t("PayOS online payment")}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t("Grooming appointments are paid online with PayOS.")}
+              </p>
+            </div>
+          </div>
           {bookingError && (
             <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
               {bookingError}

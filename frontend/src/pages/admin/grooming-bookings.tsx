@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { CalendarDays } from "lucide-react"
 import { Link } from "react-router-dom"
 import {
-  getAdminGroomingBookings,
+  getAdminGroomingBookingsPage,
   getGroomingBookingErrorMessage,
   updateAdminGroomingBooking,
   type GroomingBooking,
   type GroomingBookingStatus,
 } from "@/api/grooming-bookings"
+import { ServerPagination } from "@/components/common/server-pagination"
 import {
   useLanguage,
   useTranslations,
@@ -17,6 +18,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 import {
   Dialog,
   DialogContent,
@@ -46,6 +48,11 @@ const translations: PageTranslations = {
     "Accepted appointments": "Accepted appointments",
     "Available slots are accepted immediately.": "Available slots are accepted immediately.",
     "From database bookings": "From database bookings",
+    Filters: "Filters",
+    "Search bookings": "Search bookings",
+    "Search by customer, phone, pet, service, or branch": "Search by customer, phone, pet, service, or branch",
+    Search: "Search",
+    "Clear search": "Clear search",
     All: "All",
     Booked: "Booked",
     Accepted: "Accepted",
@@ -84,6 +91,11 @@ const translations: PageTranslations = {
     "Accepted appointments": "Lịch đã tiếp nhận",
     "Available slots are accepted immediately.": "Khung giờ còn chỗ được nhận đặt ngay.",
     "From database bookings": "Dữ liệu từ database",
+    Filters: "Bộ lọc",
+    "Search bookings": "Tìm lịch đặt",
+    "Search by customer, phone, pet, service, or branch": "Tìm theo khách hàng, số điện thoại, thú cưng, dịch vụ hoặc chi nhánh",
+    Search: "Tìm kiếm",
+    "Clear search": "Xóa tìm kiếm",
     All: "Tất cả",
     Booked: "Đã đặt",
     Accepted: "Đã tiếp nhận",
@@ -141,22 +153,45 @@ const bookingActions: Record<BookingStatus, BookingAction[]> = {
   cancelled: [],
 }
 
+const PAGE_SIZE = 20
+
 export default function GroomingBookingsPage() {
   const { language } = useLanguage()
   const t = useTranslations(translations)
   const [bookings, setBookings] = useState<GroomingBooking[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(0)
+  const [refresh, setRefresh] = useState(0)
+  const [counts, setCounts] = useState<Record<BookingFilter, number>>({
+    all: 0,
+    pending: 0,
+    accepted: 0,
+    completed: 0,
+    cancelled: 0,
+  })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [updatingId, setUpdatingId] = useState<string | null>(null)
   const [activeFilter, setActiveFilter] = useState<BookingFilter>("pending")
+  const [searchInput, setSearchInput] = useState("")
+  const [search, setSearch] = useState("")
   const [cancellationBooking, setCancellationBooking] = useState<GroomingBooking | null>(null)
   const [cancellationReason, setCancellationReason] = useState("")
 
   useEffect(() => {
     let cancelled = false
-    getAdminGroomingBookings()
+    getAdminGroomingBookingsPage(
+      PAGE_SIZE,
+      page * PAGE_SIZE,
+      activeFilter === "all" ? undefined : activeFilter,
+      search || undefined,
+    )
       .then((result) => {
-        if (!cancelled) setBookings(result)
+        if (!cancelled) {
+          setBookings(result.items)
+          setTotal(result.total)
+          setCounts(result.counts)
+        }
       })
       .catch((cause: unknown) => {
         if (!cancelled) {
@@ -174,7 +209,26 @@ export default function GroomingBookingsPage() {
     return () => {
       cancelled = true
     }
-  }, [language])
+  }, [activeFilter, language, page, refresh, search])
+
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const nextSearch = searchInput.trim()
+    if (nextSearch === search) return
+    setError("")
+    setLoading(true)
+    setPage(0)
+    setSearch(nextSearch)
+  }
+
+  function clearSearch() {
+    setSearchInput("")
+    if (!search) return
+    setError("")
+    setLoading(true)
+    setPage(0)
+    setSearch("")
+  }
 
   async function changeBookingStatus(
     bookingId: string,
@@ -191,6 +245,8 @@ export default function GroomingBookingsPage() {
       setBookings((current) =>
         current.map((booking) => booking.id === saved.id ? saved : booking),
       )
+      setLoading(true)
+      setRefresh((current) => current + 1)
       return true
     } catch (cause: unknown) {
       setError(
@@ -231,17 +287,6 @@ export default function GroomingBookingsPage() {
     { value: "completed", label: "Completed" },
     { value: "cancelled", label: "Cancelled" },
   ]
-  const counts: Record<BookingFilter, number> = {
-    all: bookings.length,
-    pending: bookings.filter((booking) => booking.status === "pending").length,
-    accepted: bookings.filter((booking) => booking.status === "accepted").length,
-    completed: bookings.filter((booking) => booking.status === "completed").length,
-    cancelled: bookings.filter((booking) => booking.status === "cancelled").length,
-  }
-  const filteredBookings = bookings.filter(
-    (booking) => activeFilter === "all" || booking.status === activeFilter,
-  )
-
   return (
     <div className="-m-4 min-h-[calc(100vh-4rem)] space-y-5 bg-muted/40 p-4 sm:-m-7 sm:p-7">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
@@ -264,7 +309,7 @@ export default function GroomingBookingsPage() {
       <section aria-label={t("Bookings")} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="gap-1 rounded-xl border-border p-4 shadow-none">
           <p className="text-xs text-muted-foreground">{t("Bookings")}</p>
-          <p className="text-2xl font-bold">{bookings.length}</p>
+          <p className="text-2xl font-bold">{counts.all}</p>
           <p className="text-xs text-muted-foreground">{t("Synced with customer bookings")}</p>
         </Card>
         <Card className="gap-1 rounded-xl border-border p-4 shadow-none">
@@ -285,14 +330,37 @@ export default function GroomingBookingsPage() {
       </section>
 
       <section aria-label={t("Bookings")}>
-        <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
+        <form className="mb-3 flex max-w-2xl gap-2" onSubmit={submitSearch}>
+          <Input
+            type="search"
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            placeholder={t("Search by customer, phone, pet, service, or branch")}
+            aria-label={t("Search bookings")}
+            maxLength={120}
+          />
+          <Button type="submit">{t("Search")}</Button>
+          {search && (
+            <Button type="button" variant="outline" onClick={clearSearch}>
+              {t("Clear search")}
+            </Button>
+          )}
+        </form>
+        <p className="mb-2 text-sm font-semibold text-foreground">{t("Filters")}</p>
+        <div role="group" aria-label={t("Filters")} className="mb-3 flex gap-2 overflow-x-auto pb-1">
           {filters.map(({ value, label }) => (
             <Button
               key={value}
               type="button"
               size="sm"
               variant={activeFilter === value ? "default" : "outline"}
-              onClick={() => setActiveFilter(value)}
+              onClick={() => {
+                if (activeFilter === value) return
+                setError("")
+                setLoading(true)
+                setPage(0)
+                setActiveFilter(value)
+              }}
               className={activeFilter === value ? "bg-orange-500 text-white hover:bg-orange-600" : "bg-card"}
               aria-pressed={activeFilter === value}
             >
@@ -315,7 +383,7 @@ export default function GroomingBookingsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredBookings.map((booking) => (
+              {bookings.map((booking) => (
                 <TableRow key={booking.id}>
                   <TableCell className="font-medium">{booking.id.slice(0, 8)}</TableCell>
                   <TableCell>
@@ -363,7 +431,7 @@ export default function GroomingBookingsPage() {
                   </TableCell>
                 </TableRow>
               ))}
-              {filteredBookings.length === 0 && (
+              {bookings.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
                     {loading ? t("Loading bookings...") : t("No grooming bookings yet.")}
@@ -373,6 +441,20 @@ export default function GroomingBookingsPage() {
             </TableBody>
           </Table>
         </Card>
+        {!loading && !error && (
+          <div className="mt-3">
+            <ServerPagination
+              page={page}
+              pageSize={PAGE_SIZE}
+              total={total}
+              onPageChange={(nextPage) => {
+                setError("")
+                setLoading(true)
+                setPage(nextPage)
+              }}
+            />
+          </div>
+        )}
       </section>
       <Dialog
         open={cancellationBooking !== null}

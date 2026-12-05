@@ -2,12 +2,14 @@ import { useEffect, useState, type SubmitEvent } from "react"
 import { Plus } from "lucide-react"
 import {
   createAdminGroomingBranch,
-  getAdminGroomingBranches,
+  deleteAdminGroomingBranch,
+  getAdminGroomingBranchesPage,
   getGroomingBookingErrorMessage,
   updateAdminGroomingBranch,
   type BranchPayload,
   type GroomingBranch,
 } from "@/api/grooming-bookings"
+import { ServerPagination } from "@/components/common/server-pagination"
 import {
   useLanguage,
   useTranslations,
@@ -47,6 +49,12 @@ const translations: PageTranslations = {
     Active: "Active",
     Inactive: "Inactive",
     Edit: "Edit",
+    Delete: "Delete",
+    "Delete branch": "Delete branch",
+    "Delete this branch?": "Delete this branch?",
+    "This removes the branch from new bookings while keeping historical records.": "This removes the branch from new bookings while keeping historical records.",
+    "Could not delete branch.": "Could not delete branch.",
+    "Branch not found": "Branch not found",
     "Add a branch": "Add a branch",
     "Edit branch": "Edit branch",
     "Branch name": "Branch name",
@@ -72,6 +80,12 @@ const translations: PageTranslations = {
     Active: "Đang hoạt động",
     Inactive: "Ngừng hoạt động",
     Edit: "Chỉnh sửa",
+    Delete: "Xóa",
+    "Delete branch": "Xóa chi nhánh",
+    "Delete this branch?": "Bạn muốn xóa chi nhánh này?",
+    "This removes the branch from new bookings while keeping historical records.": "Chi nhánh sẽ không còn nhận lịch mới; dữ liệu lịch sử vẫn được giữ lại.",
+    "Could not delete branch.": "Không thể xóa chi nhánh.",
+    "Branch not found": "Không tìm thấy chi nhánh.",
     "Add a branch": "Thêm chi nhánh",
     "Edit branch": "Chỉnh sửa chi nhánh",
     "Branch name": "Tên chi nhánh",
@@ -96,10 +110,14 @@ const blankBranch: BranchForm = {
   is_active: true,
 }
 
+const PAGE_SIZE = 20
+
 export default function GroomingBranchesPage() {
   const { language } = useLanguage()
   const t = useTranslations(translations)
   const [branches, setBranches] = useState<GroomingBranch[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState("")
   const [saveError, setSaveError] = useState("")
@@ -107,13 +125,19 @@ export default function GroomingBranchesPage() {
   const [refresh, setRefresh] = useState(0)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [branchToDelete, setBranchToDelete] = useState<GroomingBranch | null>(null)
+  const [deleteError, setDeleteError] = useState("")
+  const [deleting, setDeleting] = useState(false)
   const [form, setForm] = useState<BranchForm>(blankBranch)
 
   useEffect(() => {
     let cancelled = false
-    getAdminGroomingBranches()
+    getAdminGroomingBranchesPage(PAGE_SIZE, page * PAGE_SIZE)
       .then((result) => {
-        if (!cancelled) setBranches(result)
+        if (!cancelled) {
+          setBranches(result.items)
+          setTotal(result.total)
+        }
       })
       .catch((error: unknown) => {
         if (!cancelled) {
@@ -131,7 +155,7 @@ export default function GroomingBranchesPage() {
     return () => {
       cancelled = true
     }
-  }, [language, refresh])
+  }, [language, page, refresh])
 
   function openCreate() {
     setEditingId(null)
@@ -168,20 +192,38 @@ export default function GroomingBranchesPage() {
         address: form.address.trim(),
         phone: form.phone.trim(),
       }
-      const saved = editingId
-        ? await updateAdminGroomingBranch(editingId, { ...payload, is_active: form.is_active })
-        : await createAdminGroomingBranch(payload)
-      setBranches((current) =>
-        [...current.filter((branch) => branch.id !== saved.id), saved]
-          .sort((left, right) => left.name.localeCompare(right.name)),
-      )
+      if (editingId) {
+        await updateAdminGroomingBranch(editingId, { ...payload, is_active: form.is_active })
+      } else {
+        await createAdminGroomingBranch(payload)
+      }
       setDialogOpen(false)
+      setLoading(true)
+      if (!editingId) setPage(0)
+      setRefresh((current) => current + 1)
     } catch (error: unknown) {
       setSaveError(
         getGroomingBookingErrorMessage(error, t("Could not save branch.")),
       )
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function deleteBranch() {
+    if (!branchToDelete) return
+    setDeleting(true)
+    setDeleteError("")
+    try {
+      await deleteAdminGroomingBranch(branchToDelete.id)
+      setBranchToDelete(null)
+      setLoading(true)
+      if (branches.length === 1 && page > 0) setPage((current) => current - 1)
+      setRefresh((current) => current + 1)
+    } catch (error: unknown) {
+      setDeleteError(t(getGroomingBookingErrorMessage(error, t("Could not delete branch."))))
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -231,9 +273,22 @@ export default function GroomingBranchesPage() {
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button type="button" size="sm" variant="outline" onClick={() => openEdit(branch)}>
-                    {t("Edit")}
-                  </Button>
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" size="sm" variant="outline" onClick={() => openEdit(branch)}>
+                      {t("Edit")}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => {
+                        setDeleteError("")
+                        setBranchToDelete(branch)
+                      }}
+                    >
+                      {t("Delete")}
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
@@ -251,6 +306,18 @@ export default function GroomingBranchesPage() {
           </TableBody>
         </Table>
       </Card>
+      {!loading && !loadError && (
+        <ServerPagination
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={total}
+          onPageChange={(nextPage) => {
+            setLoadError("")
+            setLoading(true)
+            setPage(nextPage)
+          }}
+        />
+      )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
@@ -283,6 +350,32 @@ export default function GroomingBranchesPage() {
             <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>{t("Cancel")}</Button>
             <Button type="submit" form="branch-form" disabled={saving} className="bg-orange-500 text-white hover:bg-orange-600">
               {saving ? t("Saving...") : t("Save branch")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={branchToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setBranchToDelete(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("Delete branch")}</DialogTitle>
+            <DialogDescription>
+              {t("Delete this branch?")} {branchToDelete?.name}
+              <span className="mt-2 block">{t("This removes the branch from new bookings while keeping historical records.")}</span>
+            </DialogDescription>
+          </DialogHeader>
+          {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={deleting} onClick={() => setBranchToDelete(null)}>
+              {t("Cancel")}
+            </Button>
+            <Button type="button" variant="destructive" disabled={deleting} onClick={() => void deleteBranch()}>
+              {deleting ? t("Saving...") : t("Delete")}
             </Button>
           </DialogFooter>
         </DialogContent>

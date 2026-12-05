@@ -1,5 +1,6 @@
 import axios from "axios"
 import axiosInstance from "@/api/axiosInstance"
+import type { PageResponse } from "@/api/pagination"
 
 export type GroomingBookingStatus =
   | "pending"
@@ -63,6 +64,10 @@ export type GroomingBooking = {
   created_at: string
 }
 
+export type AdminGroomingBookingPage = PageResponse<GroomingBooking> & {
+  counts: Record<"all" | GroomingBookingStatus, number>
+}
+
 export type BranchPayload = {
   name: string
   address: string
@@ -74,7 +79,7 @@ export type CustomerBookingPayload = {
   pet_name: string
   customer_name?: string
   customer_phone?: string
-  customer_email?: string
+  customer_email: string
   note?: string
 }
 
@@ -160,6 +165,19 @@ export async function getAdminGroomingBookings(): Promise<GroomingBooking[]> {
   return data
 }
 
+export async function getAdminGroomingBookingsPage(
+  limit: number,
+  offset: number,
+  status?: GroomingBookingStatus,
+  search?: string,
+): Promise<AdminGroomingBookingPage> {
+  const { data } = await axiosInstance.get<AdminGroomingBookingPage>(
+    "/admin/grooming/bookings/page",
+    { params: { limit, offset, status, search } },
+  )
+  return data
+}
+
 export async function updateAdminGroomingBooking(
   bookingId: string,
   payload: BookingStatusPayload,
@@ -173,6 +191,17 @@ export async function updateAdminGroomingBooking(
 
 export async function getAdminGroomingBranches(): Promise<GroomingBranch[]> {
   const { data } = await axiosInstance.get<GroomingBranch[]>("/admin/grooming/branches")
+  return data
+}
+
+export async function getAdminGroomingBranchesPage(
+  limit: number,
+  offset: number,
+): Promise<PageResponse<GroomingBranch>> {
+  const { data } = await axiosInstance.get<PageResponse<GroomingBranch>>(
+    "/admin/grooming/branches/page",
+    { params: { limit, offset } },
+  )
   return data
 }
 
@@ -195,6 +224,12 @@ export async function updateAdminGroomingBranch(
     payload,
   )
   return data
+}
+
+export async function deleteAdminGroomingBranch(branchId: string): Promise<void> {
+  await axiosInstance.delete(
+    `/admin/grooming/branches/${encodeURIComponent(branchId)}`,
+  )
 }
 
 export async function getAdminGroomingSchedule(
