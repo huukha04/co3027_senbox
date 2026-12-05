@@ -1,5 +1,5 @@
-import { useState, type SubmitEvent } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { useEffect, useState, type SubmitEvent } from "react"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { getAuthErrorMessage, loginWithApi } from "@/api/auth"
 import { useCustomerAuth } from "@/components/common/customer-auth-context"
 import {
@@ -16,6 +16,10 @@ const translations: PageTranslations = {
     "Đăng nhập bằng tài khoản SenBox của bạn.": "Sign in to your SenBox account.",
     Email: "Email",
     "Mật khẩu": "Password",
+    "By continuing, you agree to our": "By continuing, you agree to our",
+    "Terms of use": "Terms of use",
+    "and acknowledge the": "and acknowledge the",
+    "Privacy policy": "Privacy policy",
     "Đang đăng nhập...": "Signing in...",
     "Chưa có tài khoản?": "Don't have an account?",
     "Đăng ký": "Create account",
@@ -25,6 +29,10 @@ const translations: PageTranslations = {
     "Đăng nhập bằng tài khoản SenBox của bạn.": "Đăng nhập bằng tài khoản SenBox của bạn.",
     Email: "Email",
     "Mật khẩu": "Mật khẩu",
+    "By continuing, you agree to our": "Bằng việc tiếp tục, bạn đồng ý với",
+    "Terms of use": "Điều khoản sử dụng",
+    "and acknowledge the": "và xác nhận đã đọc",
+    "Privacy policy": "Chính sách quyền riêng tư",
     "Đang đăng nhập...": "Đang đăng nhập...",
     "Chưa có tài khoản?": "Chưa có tài khoản?",
     "Đăng ký": "Đăng ký",
@@ -36,8 +44,25 @@ export default function CustomerLoginPage() {
   const { language } = useLanguage()
   const t = useTranslations(translations)
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const requestedRedirect = searchParams.get("redirect") ?? "/"
+  const redirectUrl = requestedRedirect.startsWith("/")
+    && !requestedRedirect.startsWith("//")
+    ? requestedRedirect
+    : "/"
+  const redirectPath = redirectUrl.split("?")[0]
+  const isPublicCheckoutRedirect = redirectPath === "/checkout"
+    || redirectPath === "/grooming/book"
+    || redirectPath === "/track-order"
+    || redirectPath.startsWith("/payment/")
   const [formError, setFormError] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (isPublicCheckoutRedirect) {
+      navigate(redirectUrl, { replace: true })
+    }
+  }, [isPublicCheckoutRedirect, navigate, redirectUrl])
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -50,7 +75,7 @@ export default function CustomerLoginPage() {
     try {
       const session = await loginWithApi({ email, password })
       signIn(session.user, session.accessToken)
-      navigate("/", { replace: true })
+      navigate(redirectUrl, { replace: true })
     } catch (error: unknown) {
       setFormError(getAuthErrorMessage(error, language))
     } finally {
@@ -87,6 +112,16 @@ export default function CustomerLoginPage() {
             required
           />
         </div>
+        <p className="text-sm leading-5 text-muted-foreground">
+          {t("By continuing, you agree to our")}{" "}
+          <Link to="/terms" className="font-medium text-sky-700 hover:underline dark:text-sky-300">
+            {t("Terms of use")}
+          </Link>{" "}
+          {t("and acknowledge the")}{" "}
+          <Link to="/privacy" className="font-medium text-sky-700 hover:underline dark:text-sky-300">
+            {t("Privacy policy")}
+          </Link>.
+        </p>
         {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
         <Button
           type="submit"
@@ -100,7 +135,10 @@ export default function CustomerLoginPage() {
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {t("Chưa có tài khoản?")}{" "}
-        <Link to="/register" className="font-medium text-[#fb4b1f] hover:underline">
+        <Link
+          to={`/register?redirect=${encodeURIComponent(redirectUrl)}`}
+          className="font-medium text-[#fb4b1f] hover:underline"
+        >
           {t("Đăng ký")}
         </Link>
       </p>

@@ -1,5 +1,5 @@
 import { useState, type SubmitEvent } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { getAuthErrorMessage, registerWithApi } from "@/api/auth"
 import { useCustomerAuth } from "@/components/common/customer-auth-context"
 import {
@@ -18,6 +18,10 @@ const translations: PageTranslations = {
     Email: "Email",
     "Mật khẩu": "Password",
     "Xác nhận mật khẩu": "Confirm password",
+    "By continuing, you agree to our": "By continuing, you agree to our",
+    "Terms of use": "Terms of use",
+    "and acknowledge the": "and acknowledge the",
+    "Privacy policy": "Privacy policy",
     "Đang tạo tài khoản...": "Creating account...",
     "Đăng ký": "Create account",
     "Đã có tài khoản?": "Already have an account?",
@@ -30,6 +34,10 @@ const translations: PageTranslations = {
     Email: "Email",
     "Mật khẩu": "Mật khẩu",
     "Xác nhận mật khẩu": "Xác nhận mật khẩu",
+    "By continuing, you agree to our": "Bằng việc tiếp tục, bạn đồng ý với",
+    "Terms of use": "Điều khoản sử dụng",
+    "and acknowledge the": "và xác nhận đã đọc",
+    "Privacy policy": "Chính sách quyền riêng tư",
     "Đang tạo tài khoản...": "Đang tạo tài khoản...",
     "Đăng ký": "Đăng ký",
     "Đã có tài khoản?": "Đã có tài khoản?",
@@ -42,6 +50,12 @@ export default function CustomerRegisterPage() {
   const { language } = useLanguage()
   const t = useTranslations(translations)
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const requestedRedirect = searchParams.get("redirect") ?? "/"
+  const redirectUrl = requestedRedirect.startsWith("/")
+    && !requestedRedirect.startsWith("//")
+    ? requestedRedirect
+    : "/"
   const [formError, setFormError] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -62,7 +76,7 @@ export default function CustomerRegisterPage() {
     try {
       const session = await registerWithApi({ email, password })
       signIn(session.user, session.accessToken)
-      navigate("/", { replace: true })
+      navigate(redirectUrl, { replace: true })
     } catch (error: unknown) {
       setFormError(getAuthErrorMessage(error, language))
     } finally {
@@ -114,6 +128,26 @@ export default function CustomerRegisterPage() {
             required
           />
         </div>
+        <div className="flex items-start gap-2 text-sm leading-5 text-muted-foreground">
+          <input
+            id="register-legal-consent"
+            name="legalConsent"
+            type="checkbox"
+            required
+            aria-required="true"
+            className="mt-1 size-4 shrink-0 accent-sky-600"
+          />
+          <label htmlFor="register-legal-consent">
+            {t("By continuing, you agree to our")}{" "}
+            <Link to="/terms" className="font-medium text-sky-700 hover:underline dark:text-sky-300">
+              {t("Terms of use")}
+            </Link>{" "}
+            {t("and acknowledge the")}{" "}
+            <Link to="/privacy" className="font-medium text-sky-700 hover:underline dark:text-sky-300">
+              {t("Privacy policy")}
+            </Link>.
+          </label>
+        </div>
 
         {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
 
@@ -129,7 +163,10 @@ export default function CustomerRegisterPage() {
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {t("Đã có tài khoản?")}{" "}
-        <Link to="/login" className="font-medium text-[#fb4b1f] hover:underline">
+        <Link
+          to={`/login?redirect=${encodeURIComponent(redirectUrl)}`}
+          className="font-medium text-[#fb4b1f] hover:underline"
+        >
           {t("Đăng nhập")}
         </Link>
       </p>

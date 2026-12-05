@@ -10,6 +10,7 @@ import {
   type CustomerNotification,
 } from "@/api/notifications"
 import type { GroomingBookingStatus } from "@/api/grooming-bookings"
+import { CART_UPDATED_EVENT, getCart } from "@/api/products"
 import { useCustomerAuth } from "@/components/common/customer-auth-context"
 import SettingsMenu from "@/components/common/settings-menu"
 import { Badge } from "@/components/ui/badge"
@@ -39,13 +40,13 @@ const translations: PageTranslations = {
     "Account overview": "Account overview",
     Logout: "Logout",
     Login: "Login",
+    Register: "Register",
     Cart: "Cart",
     "Main navigation": "Main navigation",
     Home: "Home",
     "Pet Box": "Pet Box",
     Shop: "Shop",
     Grooming: "Grooming",
-    Subscription: "Subscription",
     Blog: "Blog",
     Support: "Support",
     Notifications: "Notifications",
@@ -76,13 +77,13 @@ const translations: PageTranslations = {
     "Account overview": "Tổng quan tài khoản",
     Logout: "Đăng xuất",
     Login: "Đăng nhập",
+    Register: "Đăng ký",
     Cart: "Giỏ hàng",
     "Main navigation": "Điều hướng chính",
     Home: "Trang chủ",
     "Pet Box": "Hộp thú cưng",
     Shop: "Cửa hàng",
     Grooming: "Chăm sóc thú cưng",
-    Subscription: "Gói định kỳ",
     Blog: "Blog",
     Support: "Hỗ trợ",
     Notifications: "Thông báo",
@@ -109,10 +110,9 @@ const translations: PageTranslations = {
 
 const navigation = [
   { label: "Home", href: "/", activeItem: "Home" },
-  { label: "Pet Box", href: "/pet-profile", activeItem: "Pet Box" },
-  { label: "Shop", href: "/shop", activeItem: "Shop" },
-  { label: "Grooming", href: "/grooming", activeItem: "Grooming" },
-  { label: "Subscription", href: "/account/subscriptions", activeItem: "Subscription" },
+  { label: "Pet Box", href: "/pet-box", activeItem: "Pet Box" },
+  { label: "Shop", href: "/products", activeItem: "Shop" },
+  { label: "Grooming", href: "/grooming/book", activeItem: "Grooming" },
   { label: "Blog", href: "/blog", activeItem: "Blog" },
   { label: "Support", href: "/support", activeItem: "Support" },
 ] as const
@@ -392,6 +392,21 @@ export default function CustomerHeader({ activeItem }: CustomerHeaderProps) {
   const { user, isSessionLoading, signOut } = useCustomerAuth()
   const t = useTranslations(translations)
   const navigate = useNavigate()
+  const [cartCount, setCartCount] = useState(
+    () => getCart().reduce((total, item) => total + item.quantity, 0),
+  )
+
+  useEffect(() => {
+    const updateCartCount = () => {
+      setCartCount(getCart().reduce((total, item) => total + item.quantity, 0))
+    }
+    window.addEventListener(CART_UPDATED_EVENT, updateCartCount)
+    window.addEventListener("storage", updateCartCount)
+    return () => {
+      window.removeEventListener(CART_UPDATED_EVENT, updateCartCount)
+      window.removeEventListener("storage", updateCartCount)
+    }
+  }, [])
 
   function handleLogout() {
     signOut()
@@ -399,14 +414,14 @@ export default function CustomerHeader({ activeItem }: CustomerHeaderProps) {
   }
 
   return (
-    <header className="bg-background dark:bg-[#263238]">
+    <header className="sticky top-0 z-40 bg-background dark:bg-[#263238]">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:flex-nowrap">
         <Link to="/" className="min-w-36">
           <span className="block text-xl font-extrabold leading-none text-[#fb4b1f]">SENBOX</span>
           <span className="mt-1 block text-[10px] text-muted-foreground">{t("Caring, delivered.")}</span>
         </Link>
 
-        <form action="/shop" className="order-3 flex w-full min-w-0 lg:order-none lg:flex-1 lg:px-8">
+        <form action="/products" className="order-3 flex w-full min-w-0 lg:order-none lg:flex-1 lg:px-8">
           <label className="sr-only" htmlFor="store-search">
             {t("Search pet food, boxes, grooming")}
           </label>
@@ -463,19 +478,27 @@ export default function CustomerHeader({ activeItem }: CustomerHeaderProps) {
               </PopoverContent>
             </Popover>
           ) : (
-            <Link
-              to="/login"
-              className="inline-flex shrink-0 items-center rounded-md bg-[#fb4b1f] px-3 py-2 font-semibold text-white transition-colors hover:bg-[#e64018]"
-            >
-              {t("Login")}
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                to="/login"
+                className="inline-flex shrink-0 items-center rounded-md border border-[#fb4b1f] px-3 py-2 font-semibold text-[#fb4b1f] transition-colors hover:bg-orange-50 dark:hover:bg-orange-950/30"
+              >
+                {t("Login")}
+              </Link>
+              <Link
+                to="/register"
+                className="hidden shrink-0 items-center rounded-md bg-[#fb4b1f] px-3 py-2 font-semibold text-white transition-colors hover:bg-[#e64018] sm:inline-flex"
+              >
+                {t("Register")}
+              </Link>
+            </div>
           )}
           {user && <CustomerNotifications key={user.id} />}
           <SettingsMenu />
-          <Link to="/cart" className="flex items-center gap-1.5 font-semibold text-[#fb4b1f]">
+          <Link to="/checkout" className="flex items-center gap-1.5 font-semibold text-[#fb4b1f]">
             <ShoppingCart size={16} aria-hidden="true" />
-            <span className="hidden sm:inline">{t("Cart")} · 0</span>
-            <span className="sm:hidden">0</span>
+            <span className="hidden sm:inline">{t("Cart")} · {cartCount}</span>
+            <span className="sm:hidden">{cartCount}</span>
           </Link>
         </div>
       </div>

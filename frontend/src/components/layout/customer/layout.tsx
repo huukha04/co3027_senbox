@@ -11,10 +11,12 @@ type CustomerLayoutProps = {
 export default function CustomerLayout({ children, activeItem }: CustomerLayoutProps) {
   const { pathname } = useLocation()
   const navigationItems: Array<{ path: string; item: CustomerNavItem }> = [
+    { path: "/pet-box", item: "Pet Box" },
     { path: "/pet-profile", item: "Pet Box" },
+    { path: "/products", item: "Shop" },
+    { path: "/category", item: "Shop" },
     { path: "/shop", item: "Shop" },
     { path: "/grooming", item: "Grooming" },
-    { path: "/account/subscriptions", item: "Subscription" },
     { path: "/blog", item: "Blog" },
     { path: "/support", item: "Support" },
   ]
