@@ -27,7 +27,7 @@ export default function AdminHeader() {
   }
 
   return (
-    <header className="flex h-16 items-center justify-end gap-2 border-b border-border bg-background px-4 sm:px-7 dark:border-slate-600 dark:bg-[#263238]">
+    <header className="sticky top-0 z-40 flex h-16 items-center justify-end gap-2 border-b border-border bg-background px-4 sm:px-7 dark:border-slate-600 dark:bg-[#263238]">
       <SettingsMenu />
       <Popover>
         <PopoverTrigger

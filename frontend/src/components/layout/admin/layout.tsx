@@ -16,17 +16,20 @@ export default function AdminLayout({ children, activeSection }: AdminLayoutProp
 
   const routeSection = pathname.split("/")[2] ?? ""
   const routeSections: Record<string, AdminSection> = {
-    products: "Products",
-    inventory: "Inventory",
+    products: "Products & Box",
+    inventory: "Products & Box",
+    boxes: "Products & Box",
+    categories: "Products & Box",
     transactions: "Transactions",
+    orders: "Transactions",
+    deliveries: "Deliveries",
     grooming: "Grooming",
-    staff: "Staff",
-    reports: "Reports",
+    staff: "Management",
   }
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground md:flex">
-      <AdminSidebar activeSection={activeSection ?? routeSections[routeSection] ?? "Dashboard"} />
+      <AdminSidebar activeSection={activeSection ?? routeSections[routeSection]} />
       <div className="min-w-0 flex-1">
         <AdminHeader />
         <main className="mx-auto w-full max-w-[1500px] p-4 sm:p-7">

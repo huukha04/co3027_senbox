@@ -1,10 +1,11 @@
 import {
-  BarChart3,
-  Boxes,
+  ChevronDown,
+  ChevronRight,
   ClipboardList,
   LayoutDashboard,
   Package,
   Scissors,
+  Truck,
   Users,
 } from "lucide-react"
 import { Link, NavLink, useLocation } from "react-router-dom"
@@ -17,16 +18,25 @@ const translations: PageTranslations = {
   en: {
     "Admin navigation": "Admin navigation",
     Dashboard: "Dashboard",
-    Products: "Products",
-    Inventory: "Inventory",
+    "Products & Box": "Products & Box",
+    "Manage inventory": "Manage inventory",
+    "Manage products": "Manage products",
+    "Manage Box": "Manage Box",
+    "Manage categories": "Manage categories",
     Transactions: "Transactions",
+    Payments: "Payments",
+    "Manage orders": "Manage orders",
+    Deliveries: "Deliveries",
+    Waybills: "Waybills",
+    "Shipping carriers": "Shipping carriers",
     Grooming: "Grooming",
     Bookings: "Bookings",
     "Manage services": "Manage services",
     "Manage branches": "Manage branches",
     "Open schedule": "Open schedule",
+    Management: "Management",
     Staff: "Staff",
-    Reports: "Reports",
+    Branches: "Branches",
     Admin: "Admin",
     "Signed in as": "Signed in as",
     "Admin · Operations": "Admin · Operations",
@@ -34,16 +44,25 @@ const translations: PageTranslations = {
   vi: {
     "Admin navigation": "Điều hướng quản trị",
     Dashboard: "Tổng quan",
-    Products: "Sản phẩm",
-    Inventory: "Kho hàng",
+    "Products & Box": "Sản phẩm & Box",
+    "Manage inventory": "Quản lý tồn kho",
+    "Manage products": "Quản lý sản phẩm",
+    "Manage Box": "Quản lý Box",
+    "Manage categories": "Quản lý danh mục",
     Transactions: "Giao dịch",
+    Payments: "Thanh toán",
+    "Manage orders": "Quản lý đơn hàng",
+    Deliveries: "Giao hàng",
+    Waybills: "Vận đơn",
+    "Shipping carriers": "Đơn vị vận chuyển",
     Grooming: "Chăm sóc thú cưng",
     Bookings: "Quản lý lịch đặt",
     "Manage services": "Quản lý dịch vụ",
     "Manage branches": "Quản lý chi nhánh",
     "Open schedule": "Quản lý lịch mở",
-    Staff: "Nhân viên",
-    Reports: "Báo cáo",
+    Management: "Quản lý",
+    Staff: "Nhân sự",
+    Branches: "Chi nhánh",
     Admin: "Quản trị",
     "Signed in as": "Đang đăng nhập với",
     "Admin · Operations": "Quản trị · Vận hành",
@@ -52,19 +71,39 @@ const translations: PageTranslations = {
 
 const sections = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
-  { label: "Products", href: "/admin/products", icon: Package },
-  { label: "Inventory", href: "/admin/inventory", icon: Boxes },
+  { label: "Products & Box", href: "/admin/inventory", icon: Package },
   { label: "Transactions", href: "/admin/transactions", icon: ClipboardList },
+  { label: "Deliveries", href: "/admin/deliveries/waybills", icon: Truck },
   { label: "Grooming", href: "/admin/grooming", icon: Scissors },
-  { label: "Staff", href: "/admin/staff", icon: Users },
-  { label: "Reports", href: "/admin/reports", icon: BarChart3 },
+  { label: "Management", href: "/admin/staff", icon: Users },
+] as const
+
+const transactionSections = [
+  { label: "Payments", href: "/admin/transactions" },
+  { label: "Manage orders", href: "/admin/orders" },
 ] as const
 
 const groomingSections = [
   { label: "Bookings", href: "/admin/grooming" },
   { label: "Manage services", href: "/admin/grooming/services" },
-  { label: "Manage branches", href: "/admin/grooming/branches" },
   { label: "Open schedule", href: "/admin/grooming/schedule" },
+] as const
+
+const managementSections = [
+  { label: "Staff", href: "/admin/staff" },
+  { label: "Branches", href: "/admin/grooming/branches" },
+] as const
+
+const productSections = [
+  { label: "Manage inventory", href: "/admin/inventory" },
+  { label: "Manage products", href: "/admin/products" },
+  { label: "Manage Box", href: "/admin/boxes" },
+  { label: "Manage categories", href: "/admin/categories" },
+] as const
+
+const deliverySections = [
+  { label: "Waybills", href: "/admin/deliveries/waybills" },
+  { label: "Shipping carriers", href: "/admin/deliveries/carriers" },
 ] as const
 
 export type AdminSection = (typeof sections)[number]["label"]
@@ -76,7 +115,16 @@ type AdminSidebarProps = {
 export default function AdminSidebar({ activeSection }: AdminSidebarProps) {
   const t = useTranslations(translations)
   const { pathname } = useLocation()
+  const showDeliverySections = pathname.startsWith("/admin/deliveries")
+  const showTransactionSections = pathname.startsWith("/admin/transactions")
+    || pathname.startsWith("/admin/orders")
   const showGroomingSections = pathname.startsWith("/admin/grooming")
+    && !pathname.startsWith("/admin/grooming/branches")
+  const showManagementSections = pathname === "/admin/staff"
+    || pathname.startsWith("/admin/staff/")
+    || pathname.startsWith("/admin/grooming/branches")
+  const showProductSections = ["/admin/inventory", "/admin/products", "/admin/boxes", "/admin/categories"]
+    .some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
   return (
     <aside className="flex w-full shrink-0 flex-col bg-[#1e2b30] text-white md:min-h-screen md:w-[215px]">
       <Link to="/admin" className="px-5 py-4">
@@ -89,16 +137,44 @@ export default function AdminSidebar({ activeSection }: AdminSidebarProps) {
         className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-1 md:flex-col md:overflow-visible md:py-3"
       >
         {sections.map(({ label, href, icon: Icon }) => {
+          const hasChildren = label === "Deliveries"
+            || label === "Grooming"
+            || label === "Products & Box"
+            || label === "Management"
+            || label === "Transactions"
+          const expanded = label === "Deliveries"
+            ? showDeliverySections
+            : label === "Grooming"
+              ? showGroomingSections
+              : label === "Products & Box"
+                ? showProductSections
+                : label === "Management"
+                  ? showManagementSections
+                  : label === "Transactions"
+                    ? showTransactionSections
+                    : false
+          const Chevron = expanded ? ChevronDown : ChevronRight
           return (
-            <div key={label} className={label === "Grooming" ? "md:w-full" : undefined}>
+            <div key={label} className={hasChildren ? "md:w-full" : undefined}>
               <NavLink
                 to={href}
                 end={href === "/admin"}
+                aria-expanded={hasChildren ? expanded : undefined}
                 className={({ isActive }) => {
-                  const selected = label === "Grooming"
-                    ? isActive
-                    : isActive || label === activeSection
+                  const selected = label === "Deliveries"
+                    ? showDeliverySections
+                    : label === "Grooming"
+                      ? isActive && showGroomingSections
+                    : label === "Products & Box"
+                      ? showProductSections
+                      : label === "Management"
+                        ? showManagementSections
+                        : label === "Transactions"
+                          ? showTransactionSections
+                          : isActive || label === activeSection
                   return `flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
+                    hasChildren ? "md:w-full" : ""
+                  } ${
                     selected
                       ? "bg-[#fb4b1f] font-semibold text-white"
                       : "text-slate-300 hover:bg-white/10 hover:text-white"
@@ -106,8 +182,44 @@ export default function AdminSidebar({ activeSection }: AdminSidebarProps) {
                 }}
               >
                 <Icon size={17} aria-hidden="true" />
-                {t(label)}
+                <span className="truncate">{t(label)}</span>
+                {hasChildren && <Chevron size={14} className="ml-auto shrink-0" aria-hidden="true" />}
               </NavLink>
+              {label === "Deliveries" && showDeliverySections && (
+                <div className="flex gap-1 pl-3 pt-1 md:flex-col md:pl-5">
+                  {deliverySections.map((section) => (
+                    <NavLink
+                      key={section.label}
+                      to={section.href}
+                      className={({ isActive }) => `flex shrink-0 items-center rounded-md px-3 py-2 text-xs transition-colors md:w-full ${
+                        isActive
+                          ? "bg-[#fb4b1f] font-semibold text-white"
+                          : "text-slate-300 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      {t(section.label)}
+                    </NavLink>
+                  ))}
+                </div>
+              )}
+              {label === "Transactions" && showTransactionSections && (
+                <div className="flex gap-1 pl-3 pt-1 md:flex-col md:pl-5">
+                  {transactionSections.map((section) => (
+                    <NavLink
+                      key={section.label}
+                      to={section.href}
+                      end
+                      className={({ isActive }) => `flex shrink-0 items-center rounded-md px-3 py-2 text-xs transition-colors md:w-full ${
+                        isActive
+                          ? "bg-[#fb4b1f] font-semibold text-white"
+                          : "text-slate-300 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      {t(section.label)}
+                    </NavLink>
+                  ))}
+                </div>
+              )}
               {label === "Grooming" && showGroomingSections && (
                 <div className="flex gap-1 pl-3 pt-1 md:flex-col md:pl-5">
                   {groomingSections.map((section) => {
@@ -126,6 +238,42 @@ export default function AdminSidebar({ activeSection }: AdminSidebarProps) {
                       </NavLink>
                     )
                   })}
+                </div>
+              )}
+              {label === "Products & Box" && showProductSections && (
+                <div className="flex gap-1 pl-3 pt-1 md:flex-col md:pl-5">
+                  {productSections.map((section) => (
+                    <NavLink
+                      key={section.label}
+                      to={section.href}
+                      end
+                      className={({ isActive }) => `flex shrink-0 items-center rounded-md px-3 py-2 text-xs transition-colors md:w-full ${
+                        isActive
+                          ? "bg-[#fb4b1f] font-semibold text-white"
+                          : "text-slate-300 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      {t(section.label)}
+                    </NavLink>
+                  ))}
+                </div>
+              )}
+              {label === "Management" && showManagementSections && (
+                <div className="flex gap-1 pl-3 pt-1 md:flex-col md:pl-5">
+                  {managementSections.map((section) => (
+                    <NavLink
+                      key={section.label}
+                      to={section.href}
+                      end
+                      className={({ isActive }) => `flex shrink-0 items-center rounded-md px-3 py-2 text-xs transition-colors md:w-full ${
+                        isActive
+                          ? "bg-[#fb4b1f] font-semibold text-white"
+                          : "text-slate-300 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      {t(section.label)}
+                    </NavLink>
+                  ))}
                 </div>
               )}
             </div>
