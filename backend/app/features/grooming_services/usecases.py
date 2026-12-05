@@ -18,6 +18,14 @@ class GroomingServiceUseCases:
   def list_admin_services(self) -> list[GroomingService]:
     return self.repository.list_services(active_only=False)
 
+  def list_admin_services_page(
+    self,
+    *,
+    limit: int,
+    offset: int,
+  ) -> tuple[list[GroomingService], int]:
+    return self.repository.list_services_page(limit=limit, offset=offset)
+
   def create(self, payload: GroomingServiceCreateRequest) -> GroomingService:
     return self.repository.create(payload)
 
@@ -31,3 +39,6 @@ class GroomingServiceUseCases:
     if service is None:
       return None
     return self.repository.update(service, payload, updated_by)
+
+  def delete(self, service_id: UUID, deleted_by: UUID) -> bool:
+    return self.repository.delete(service_id, deleted_by)

@@ -76,6 +76,10 @@ def test_auth_routers_expose_login_and_root_admin_creation_routes() -> None:
   }
   assert {route.path for route in admin_auth_router.routes} == {"/login"}
   assert {route.path for route in admins_router.routes} == {""}
+  assert {
+    tuple(sorted(route.methods))
+    for route in admins_router.routes
+  } == {("GET",), ("POST",)}
   assert any(
     dependency.call is get_current_root_admin
     for dependency in admins_router.routes[0].dependant.dependencies
@@ -86,7 +90,7 @@ def test_auth_routers_expose_login_and_root_admin_creation_routes() -> None:
     "/{address_id}",
     "/{address_id}/default",
   }
-  assert len(router.routes) == 10
+  assert len(router.routes) == 25
 
 
 def test_session_status_reports_authentication_and_user() -> None:

@@ -1,13 +1,18 @@
+from datetime import datetime, timezone
 from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 from app.features.admins.dependencies import get_current_admin
 from app.features.grooming_services.models import GroomingService
+from app.features.grooming_services.repositories import GroomingServiceRepository
 from app.features.grooming_services.router import admin_router
 from app.features.grooming_services.schemas import (
   GroomingServiceCreateRequest,
+  GroomingServiceResponse,
   GroomingServiceUpdateRequest,
 )
 from app.features.grooming_services.usecases import GroomingServiceUseCases
@@ -54,9 +59,15 @@ def test_service_fields_validate_fixed_price_and_positive_duration() -> None:
     name="Nail care",
     duration_minutes=30,
     price_vnd=0,
+    image_url="  https://images.example.com/nail-care.jpg  ",
+    image_attribution="  Example author · CC0  ",
+    image_source_url=" https://commons.wikimedia.org/wiki/File:Nail_care.jpg ",
   )
 
   assert payload.price_vnd == 0
+  assert payload.image_url == "https://images.example.com/nail-care.jpg"
+  assert payload.image_attribution == "Example author · CC0"
+  assert payload.image_source_url == "https://commons.wikimedia.org/wiki/File:Nail_care.jpg"
 
   with pytest.raises(ValidationError):
     GroomingServiceCreateRequest(
@@ -71,6 +82,46 @@ def test_service_fields_validate_fixed_price_and_positive_duration() -> None:
       duration_minutes=30,
       price_vnd=100_000,
     )
+
+  with pytest.raises(ValidationError):
+    GroomingServiceCreateRequest(
+      name="Nail care",
+      duration_minutes=30,
+      price_vnd=100_000,
+      image_url="javascript:alert(1)",
+    )
+
+  with pytest.raises(ValidationError):
+    GroomingServiceCreateRequest(
+      name="Nail care",
+      duration_minutes=30,
+      price_vnd=100_000,
+      image_source_url="javascript:alert(1)",
+    )
+
+
+def test_service_image_metadata_round_trips_through_repository() -> None:
+  engine = create_engine("sqlite+pysqlite:///:memory:")
+  GroomingService.__table__.create(engine)
+  try:
+    with Session(engine) as db:
+      payload = GroomingServiceCreateRequest(
+        name="Nail care",
+        duration_minutes=15,
+        price_vnd=60_000,
+        image_url="https://images.example.com/nail-care.jpg",
+        image_attribution="Example author - CC0",
+        image_source_url="https://commons.wikimedia.org/wiki/File:Nail_care.jpg",
+      )
+
+      service = GroomingServiceRepository(db).create(payload)
+      response = GroomingServiceResponse.model_validate(service)
+
+      assert response.image_url == payload.image_url
+      assert response.image_attribution == payload.image_attribution
+      assert response.image_source_url == payload.image_source_url
+  finally:
+    engine.dispose()
 
 
 def test_service_update_records_authenticated_admin_id() -> None:
@@ -108,8 +159,73 @@ def test_service_update_records_authenticated_admin_id() -> None:
   assert updated_service.updated_by == admin_id
 
 
+def test_delete_service_soft_deletes_and_hides_it_from_admin_list() -> None:
+  engine = create_engine("sqlite+pysqlite:///:memory:")
+  GroomingService.__table__.create(engine)
+  try:
+    with Session(engine) as db:
+      service = GroomingService(
+        id=uuid4(),
+        name="Nail care",
+        description="",
+        duration_minutes=15,
+        price_vnd=60_000,
+        branch_availability="All branches",
+        status="active",
+        display_order=0,
+      )
+      db.add(service)
+      db.commit()
+
+      deleted = GroomingServiceRepository(db).delete(service.id, uuid4())
+
+      assert deleted is True
+      assert service.deleted_at is not None
+      assert service.status == "draft"
+      assert GroomingServiceRepository(db).list_services(active_only=False) == []
+  finally:
+    engine.dispose()
+
+
 def test_updated_by_is_a_nullable_admin_foreign_key() -> None:
   column = GroomingService.__table__.c.updated_by
 
   assert column.nullable
   assert next(iter(column.foreign_keys)).target_fullname == "admins.id"
+
+
+def test_admin_service_page_returns_total_and_stable_order() -> None:
+  engine = create_engine("sqlite+pysqlite:///:memory:")
+  GroomingService.__table__.create(engine)
+  try:
+    with Session(engine) as db:
+      db.add_all(
+        [
+          GroomingService(
+            id=uuid4(),
+            name=f"Service {index:02}",
+            description="",
+            duration_minutes=30,
+            price_vnd=100_000,
+            branch_availability="",
+            status="active",
+            display_order=index,
+            created_at=datetime.now(timezone.utc),
+            updated_at=datetime.now(timezone.utc),
+          )
+          for index in range(23)
+        ],
+      )
+      db.commit()
+
+      repository = GroomingServiceRepository(db)
+      first_page, total = repository.list_services_page(limit=20, offset=0)
+      final_page, _ = repository.list_services_page(limit=20, offset=20)
+
+      assert total == 23
+      assert len(first_page) == 20
+      assert len(final_page) == 3
+      assert first_page[0].name == "Service 00"
+      assert final_page[-1].name == "Service 22"
+  finally:
+    engine.dispose()

@@ -27,17 +27,41 @@ class AdminRepository:
       ),
     )
 
+  def find_by_email(self, email: str) -> Admin | None:
+    return self.db.scalar(
+      select(Admin).where(
+        Admin.email == email.strip().lower(),
+        Admin.deleted_at.is_(None),
+      ),
+    )
+
+  def list_staff(self) -> list[Admin]:
+    return list(
+      self.db.scalars(
+        select(Admin)
+        .where(Admin.deleted_at.is_(None))
+        .order_by(Admin.username, Admin.id),
+      ),
+    )
+
   def create(
     self,
     username: str,
     password_hash: str,
+    *,
+    email: str | None = None,
+    commit: bool = True,
   ) -> Admin:
     admin = Admin(
       username=username.strip().lower(),
+      email=None if email is None else email.strip().lower(),
       password_hash=password_hash,
       active_at=datetime.now(timezone.utc),
     )
     self.db.add(admin)
-    self.db.commit()
-    self.db.refresh(admin)
+    if commit:
+      self.db.commit()
+      self.db.refresh(admin)
+    else:
+      self.db.flush()
     return admin

@@ -1,9 +1,10 @@
 from datetime import date, datetime, time, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.database.mixins import utc_now
 from app.features.auth.models import User
 from app.features.customer_profiles.models import CustomerProfile
 from app.features.grooming_bookings.errors import (
@@ -70,11 +71,28 @@ class GroomingBookingRepository:
   def __init__(self, db: Session) -> None:
     self.db = db
 
-  def list_branches(self, *, active_only: bool) -> list[GroomingBranch]:
+  def list_branches(
+    self,
+    *,
+    active_only: bool,
+    limit: int | None = None,
+    offset: int = 0,
+  ) -> list[GroomingBranch]:
     statement = select(GroomingBranch).where(GroomingBranch.deleted_at.is_(None))
     if active_only:
       statement = statement.where(GroomingBranch.is_active.is_(True))
-    return list(self.db.scalars(statement.order_by(GroomingBranch.name)))
+    statement = statement.order_by(GroomingBranch.name, GroomingBranch.id)
+    if limit is not None:
+      statement = statement.offset(offset).limit(limit)
+    return list(self.db.scalars(statement))
+
+  def count_branches(self, *, active_only: bool = False) -> int:
+    statement = select(func.count()).select_from(GroomingBranch).where(
+      GroomingBranch.deleted_at.is_(None),
+    )
+    if active_only:
+      statement = statement.where(GroomingBranch.is_active.is_(True))
+    return self.db.scalar(statement) or 0
 
   def create_branch(self, payload: BranchCreateRequest) -> GroomingBranch:
     branch = GroomingBranch(**payload.model_dump())
@@ -96,6 +114,22 @@ class GroomingBookingRepository:
     self.db.commit()
     self.db.refresh(branch)
     return branch
+
+  def delete_branch(self, branch_id: UUID) -> bool:
+    branch = self.db.scalar(
+      select(GroomingBranch)
+      .where(
+        GroomingBranch.id == branch_id,
+        GroomingBranch.deleted_at.is_(None),
+      )
+      .with_for_update(),
+    )
+    if branch is None:
+      return False
+    branch.deleted_at = utc_now()
+    branch.is_active = False
+    self.db.commit()
+    return True
 
   def update_day(self, payload: BookingDayUpdateRequest) -> GroomingBookingDay:
     branch = self._find_branch(payload.branch_id)
@@ -321,6 +355,8 @@ class GroomingBookingRepository:
     self,
     payload: BookingCreateRequest,
     current_user: User | None,
+    *,
+    commit: bool = True,
   ) -> GroomingBooking:
     slot = self.db.scalar(
       select(GroomingServiceSlot)
@@ -354,13 +390,13 @@ class GroomingBookingRepository:
       customer_id = None
     else:
       profile = self.db.get(CustomerProfile, current_user.id)
-      if profile is None:
+      if profile is None and (not payload.customer_name or not payload.customer_phone):
         raise CustomerProfileRequiredError(
           "Save your name and phone in Account Overview before booking",
         )
-      customer_name = profile.full_name
-      customer_phone = profile.phone
-      customer_email = current_user.email
+      customer_name = profile.full_name if profile else payload.customer_name or ""
+      customer_phone = profile.phone if profile else payload.customer_phone or ""
+      customer_email = current_user.email if profile else payload.customer_email or current_user.email
       customer_id = current_user.id
 
     if self._count_reservations(slot.id) >= slot.capacity:
@@ -384,8 +420,11 @@ class GroomingBookingRepository:
       status="pending",
     )
     self.db.add(booking)
-    self.db.commit()
-    self.db.refresh(booking)
+    if commit:
+      self.db.commit()
+      self.db.refresh(booking)
+    else:
+      self.db.flush()
     return booking
 
   def list_customer_bookings(self, customer_id: UUID) -> list[GroomingBooking]:
@@ -411,6 +450,65 @@ class GroomingBookingRepository:
         ),
       ),
     )
+
+  def list_admin_bookings_page(
+    self,
+    *,
+    limit: int,
+    offset: int,
+    status: str | None = None,
+    search: str | None = None,
+  ) -> dict[str, object]:
+    statement = select(GroomingBooking)
+    count_statement = select(func.count()).select_from(GroomingBooking)
+    filters = []
+    if status is not None:
+      filters.append(GroomingBooking.status == status)
+    if search and search.strip():
+      pattern = f"%{search.strip()}%"
+      filters.append(
+        or_(
+          GroomingBooking.customer_name.ilike(pattern),
+          GroomingBooking.customer_phone.ilike(pattern),
+          GroomingBooking.customer_email.ilike(pattern),
+          GroomingBooking.pet_name.ilike(pattern),
+          GroomingBooking.service_name.ilike(pattern),
+          GroomingBooking.branch_name.ilike(pattern),
+        ),
+      )
+    if filters:
+      statement = statement.where(*filters)
+      count_statement = count_statement.where(*filters)
+    total = self.db.scalar(count_statement) or 0
+    items = list(
+      self.db.scalars(
+        statement.order_by(
+          GroomingBooking.booking_date.desc(),
+          GroomingBooking.starts_at.desc(),
+          GroomingBooking.created_at.desc(),
+          GroomingBooking.id.desc(),
+        )
+        .offset(offset)
+        .limit(limit),
+      ),
+    )
+    counts = {
+      booking_status: 0
+      for booking_status in ("pending", "accepted", "completed", "cancelled")
+    }
+    for booking_status, count in self.db.execute(
+      select(GroomingBooking.status, func.count()).group_by(GroomingBooking.status),
+    ):
+      if booking_status in counts:
+        counts[booking_status] = count
+    counts["all"] = sum(counts.values())
+    return {
+      "items": items,
+      "total": total,
+      "limit": limit,
+      "offset": offset,
+      "counts": counts,
+    }
 
   def find_guest_booking(
     self,

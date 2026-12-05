@@ -2,7 +2,7 @@ from datetime import date, datetime, time
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 BookingStatus = Literal["pending", "accepted", "completed", "cancelled"]
@@ -94,7 +94,7 @@ class BookingCreateRequest(BaseModel):
   pet_name: str = Field(min_length=1, max_length=120)
   customer_name: str | None = Field(default=None, max_length=120)
   customer_phone: str | None = Field(default=None, max_length=32)
-  customer_email: str | None = Field(default=None, max_length=255)
+  customer_email: EmailStr
   note: str = Field(default="", max_length=2000)
 
   @field_validator("pet_name", "note")
@@ -102,7 +102,12 @@ class BookingCreateRequest(BaseModel):
   def strip_values(cls, value: str) -> str:
     return value.strip()
 
-  @field_validator("customer_name", "customer_phone", "customer_email")
+  @field_validator("customer_email", mode="before")
+  @classmethod
+  def strip_customer_email(cls, value: object) -> object:
+    return value.strip() if isinstance(value, str) else value
+
+  @field_validator("customer_name", "customer_phone")
   @classmethod
   def strip_optional_contact_values(cls, value: str | None) -> str | None:
     return None if value is None else value.strip() or None
@@ -155,3 +160,19 @@ class BookingResponse(BaseModel):
   created_at: datetime
 
   model_config = {"from_attributes": True}
+
+
+class AdminBookingCounts(BaseModel):
+  all: int
+  pending: int
+  accepted: int
+  completed: int
+  cancelled: int
+
+
+class AdminBookingPageResponse(BaseModel):
+  items: list[BookingResponse]
+  total: int
+  limit: int
+  offset: int
+  counts: AdminBookingCounts

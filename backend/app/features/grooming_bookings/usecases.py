@@ -23,11 +23,24 @@ class GroomingBookingUseCases:
   def list_admin_branches(self):
     return self.repository.list_branches(active_only=False)
 
+  def list_admin_branches_page(self, *, limit: int, offset: int):
+    return (
+      self.repository.list_branches(
+        active_only=False,
+        limit=limit,
+        offset=offset,
+      ),
+      self.repository.count_branches(),
+    )
+
   def create_branch(self, payload: BranchCreateRequest):
     return self.repository.create_branch(payload)
 
   def update_branch(self, branch_id: UUID, payload: BranchUpdateRequest):
     return self.repository.update_branch(branch_id, payload)
+
+  def delete_branch(self, branch_id: UUID) -> bool:
+    return self.repository.delete_branch(branch_id)
 
   def update_day(self, payload: BookingDayUpdateRequest):
     return self.repository.update_day(payload)
@@ -91,6 +104,21 @@ class GroomingBookingUseCases:
 
   def list_admin_bookings(self):
     return self.repository.list_admin_bookings()
+
+  def list_admin_bookings_page(
+    self,
+    *,
+    limit: int,
+    offset: int,
+    status: str | None = None,
+    search: str | None = None,
+  ):
+    return self.repository.list_admin_bookings_page(
+      limit=limit,
+      offset=offset,
+      status=status,
+      search=search,
+    )
 
   def update_booking_status(
     self,

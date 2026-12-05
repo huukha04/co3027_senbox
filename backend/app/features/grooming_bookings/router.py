@@ -2,7 +2,7 @@ import logging
 from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -25,6 +25,7 @@ from app.features.grooming_bookings.email_service import (
 from app.features.grooming_bookings.models import GroomingBooking
 from app.features.grooming_bookings.repositories import GroomingBookingRepository
 from app.features.grooming_bookings.schemas import (
+  AdminBookingPageResponse,
   AdminBookingStatusUpdateRequest,
   AdminScheduleResponse,
   AdminScheduleDayResponse,
@@ -40,6 +41,7 @@ from app.features.grooming_bookings.schemas import (
   ServiceSlotUpdateRequest,
 )
 from app.features.grooming_bookings.usecases import GroomingBookingUseCases
+from app.shared.pagination import PageResponse
 
 
 customer_router = APIRouter()
@@ -223,6 +225,20 @@ def list_admin_branches(
   return usecases.list_admin_branches()
 
 
+@admin_router.get(
+  "/branches/page",
+  response_model=PageResponse[BranchResponse],
+)
+def list_admin_branches_page(
+  limit: int = Query(default=20, ge=1, le=100),
+  offset: int = Query(default=0, ge=0),
+  _current_admin: Admin = Depends(get_current_admin),
+  usecases: GroomingBookingUseCases = Depends(get_grooming_booking_usecases),
+):
+  items, total = usecases.list_admin_branches_page(limit=limit, offset=offset)
+  return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
 @admin_router.post(
   "/branches",
   response_model=BranchResponse,
@@ -262,6 +278,23 @@ def update_branch(
       detail="Grooming branch not found",
     )
   return branch
+
+
+@admin_router.delete(
+  "/branches/{branch_id}",
+  status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_branch(
+  branch_id: UUID,
+  _current_admin: Admin = Depends(get_current_admin),
+  usecases: GroomingBookingUseCases = Depends(get_grooming_booking_usecases),
+):
+  if not usecases.delete_branch(branch_id):
+    raise HTTPException(
+      status_code=status.HTTP_404_NOT_FOUND,
+      detail="Grooming branch not found",
+    )
+  return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @admin_router.get("/schedule", response_model=AdminScheduleResponse)
@@ -349,6 +382,27 @@ def list_admin_bookings(
   usecases: GroomingBookingUseCases = Depends(get_grooming_booking_usecases),
 ):
   return usecases.list_admin_bookings()
+
+
+@admin_router.get("/bookings/page", response_model=AdminBookingPageResponse)
+def list_admin_bookings_page(
+  limit: int = Query(default=20, ge=1, le=100),
+  offset: int = Query(default=0, ge=0),
+  search: str | None = Query(default=None, max_length=120),
+  status_filter: str | None = Query(
+    default=None,
+    alias="status",
+    pattern=r"^(pending|accepted|completed|cancelled)$",
+  ),
+  _current_admin: Admin = Depends(get_current_admin),
+  usecases: GroomingBookingUseCases = Depends(get_grooming_booking_usecases),
+):
+  return usecases.list_admin_bookings_page(
+    limit=limit,
+    offset=offset,
+    status=status_filter,
+    search=search,
+  )
 
 
 @admin_router.patch("/bookings/{booking_id}", response_model=BookingResponse)

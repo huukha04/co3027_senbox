@@ -163,10 +163,27 @@ tin user. Sai email hoặc password trả về `401 Unauthorized`.
 
 ### Cấp tài khoản admin
 
-Root admin có thể tạo các tài khoản admin khác qua `POST /admin/admins` với
-payload `username` và `password`. Endpoint này chỉ chấp nhận access token của
-tài khoản `root`; không có API đăng ký admin công khai. Tài khoản admin mới
-được lưu vào bảng `admins` với mật khẩu đã băm.
+Admin đã đăng nhập có thể xem danh sách tại `GET /admin/admins`. Chỉ tài khoản
+`root` được tạo nhân sự bằng `POST /admin/admins` với email. Hệ thống sinh
+username và mật khẩu tạm thời, gửi thông tin qua SMTP, rồi mới lưu tài khoản;
+nếu gửi email thất bại, tài khoản không được tạo. Cấu hình SMTP qua
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_EMAIL` và `SMTP_PASSWORD`.
+
+### Quản lý giao hàng
+
+Các endpoint `/admin/deliveries` yêu cầu access token admin. Trang quản trị có
+hai menu con: **Vận đơn** để tìm kiếm, lọc trạng thái và cập nhật từng đơn lẻ
+hoặc kỳ Box trả trước; **Đơn vị vận chuyển** để thêm và bật/tắt hãng giao hàng.
+Các hãng mặc định Be, Grab, Viettel Post, GHN, GHTK, VNPost, J&T Express,
+Ninja Van và Shopee Express được tạo idempotent khi khởi động.
+`PATCH /admin/deliveries/{order_id}` cập nhật tuần tự trạng thái
+`CONFIRMED → PACKING → SHIPPING → DELIVERED`; khi chuyển sang `SHIPPING` hoặc
+`DELIVERED`, bắt buộc cung cấp đơn vị vận chuyển và mã vận đơn. Mỗi chu kỳ Box
+được tạo vận đơn sau khi thanh toán thành công: kỳ đầu có hạn giao trong 7 ngày,
+các kỳ tiếp theo theo tần suất Box. Đơn bán lẻ có hạn giao trong 7 ngày từ lúc
+đặt. Worker chỉ tiêu thụ tồn kho khi kỳ đến hạn và cập nhật vận đơn đã tạo sẵn.
+`GET /admin/deliveries/summary` trả số đơn đang xử lý, đến hạn hôm nay và quá
+hạn; đơn đã giao không được tính là đến hạn hoặc quá hạn.
 
 ### Địa chỉ giao hàng
 
@@ -207,6 +224,27 @@ Booking được nhận tự động khi khung giờ còn chỗ. Cấu hình `SM
 xác nhận ngay sau khi tạo booking. Email gửi tới địa chỉ đã lưu trên booking;
 booking không có email vẫn được nhận nhưng không gửi email. Nếu admin hủy lịch,
 hệ thống gửi email thông báo hủy.
+
+### Đơn hàng và PayOS
+
+Mỗi checkout có thể tạo các đơn riêng theo loại `RETAIL`, `SUBSCRIPTION` và
+`GROOMING`. Chi tiết từng dòng được lưu trong `order_details`; bảng `payments`
+lưu số tiền, trạng thái, phương thức và thông tin PayOS. Bảng nối
+`payment_orders` cho phép một payment thanh toán nhiều order. Giá và tồn kho
+sản phẩm được xác thực ở backend, không lấy giá từ giỏ hàng trình duyệt.
+
+Pet Box cho phép mua trước 1, 3, 6 hoặc 12 chu kỳ và thu toàn bộ tiền một lần.
+Hệ thống giữ tồn kho cho gói đã thanh toán, tạo một order giao hàng theo từng
+chu kỳ, rồi yêu cầu khách chủ động mua gói mới sau khi hết chu kỳ. Không tự động
+trừ tiền; không cho hủy khi còn chu kỳ đã thanh toán. COD chỉ dùng cho checkout
+chỉ có sản phẩm bán lẻ.
+
+Cấu hình `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`,
+`PAYOS_RETURN_URL` và `PAYOS_CANCEL_URL` trong `backend/.env` hoặc secret store
+của môi trường triển khai. Không đưa credential thật vào `.env.example` hoặc
+Git. Đăng ký webhook công khai tại `/payments/payos/webhook` trên dashboard
+PayOS sau khi backend có domain HTTPS. PayOS ở cấu hình hiện tại không token hóa
+phương thức thanh toán: khách hàng cần thanh toán thủ công mỗi kỳ gia hạn.
 
 Trạng thái booking gồm `pending` (đã đặt), `accepted` (đã tiếp nhận),
 `completed` (hoàn thành) và `cancelled` (hủy). Admin chỉ có thể tiếp nhận hoặc

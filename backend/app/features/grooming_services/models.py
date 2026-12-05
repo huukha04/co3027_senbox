@@ -20,6 +20,24 @@ class GroomingService(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base
 
   name: Mapped[str] = mapped_column(String(120), nullable=False)
   description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+  image_url: Mapped[str] = mapped_column(
+    String(2048),
+    default="",
+    server_default=text("''"),
+    nullable=False,
+  )
+  image_attribution: Mapped[str] = mapped_column(
+    String(255),
+    default="",
+    server_default=text("''"),
+    nullable=False,
+  )
+  image_source_url: Mapped[str] = mapped_column(
+    String(2048),
+    default="",
+    server_default=text("''"),
+    nullable=False,
+  )
   duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
   price_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False)
   branch_availability: Mapped[str] = mapped_column(

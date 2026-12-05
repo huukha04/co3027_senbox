@@ -35,6 +35,10 @@ from app.features.grooming_bookings.schemas import (
 from app.features.grooming_services.models import GroomingService
 from app.features.notifications.models import Notification
 from app.features.grooming_bookings.usecases import GroomingBookingUseCases
+from app.features.orders.models import Order
+from app.features.orders.repositories import OrderRepository
+from app.features.orders.schemas import CheckoutCreateRequest
+from app.features.payments.models import Payment
 
 
 @pytest.fixture
@@ -114,6 +118,156 @@ def test_booking_day_and_slot_are_closed_by_default(db_session: Session) -> None
   assert slot.is_enabled is False
 
 
+def test_booking_create_requires_a_valid_email() -> None:
+  with pytest.raises(ValidationError):
+    BookingCreateRequest(slot_id=uuid4(), pet_name="Milo")
+  with pytest.raises(ValidationError):
+    BookingCreateRequest(
+      slot_id=uuid4(),
+      pet_name="Milo",
+      customer_email="not-an-email",
+    )
+
+
+def test_admin_booking_page_filters_rows_and_returns_global_status_counts(
+  db_session: Session,
+) -> None:
+  slot = make_slot(db_session)
+  day = db_session.get(GroomingBookingDay, slot.booking_day_id)
+  assert day is not None
+  bookings = [
+    GroomingBooking(
+      slot_id=slot.id,
+      customer_id=None,
+      branch_id=day.branch_id,
+      service_id=slot.service_id,
+      booking_date=date.today(),
+      starts_at=time(9, index),
+      branch_name="Real Branch",
+      service_name="Bath",
+      customer_name=f"Customer {index}",
+      customer_phone="0900000000",
+      customer_email=None,
+      price_vnd=100_000,
+      pet_name="Milo",
+      note="",
+      cancellation_reason=None,
+      status=status,
+    )
+    for index, status in enumerate(("pending", "pending", "cancelled"))
+  ]
+  db_session.add_all(bookings)
+  db_session.commit()
+
+  page = GroomingBookingRepository(db_session).list_admin_bookings_page(
+    limit=1,
+    offset=1,
+    status="pending",
+  )
+
+  assert len(page["items"]) == 1
+  assert page["total"] == 2
+  assert page["counts"] == {
+    "all": 3,
+    "pending": 2,
+    "accepted": 0,
+    "completed": 0,
+    "cancelled": 1,
+  }
+
+
+def test_admin_booking_page_searches_across_booking_details(db_session: Session) -> None:
+  slot = make_slot(db_session)
+  day = db_session.get(GroomingBookingDay, slot.booking_day_id)
+  assert day is not None
+  db_session.add_all(
+    [
+      GroomingBooking(
+        slot_id=slot.id,
+        customer_id=None,
+        branch_id=day.branch_id,
+        service_id=slot.service_id,
+        booking_date=date.today(),
+        starts_at=time(9, 0),
+        branch_name="Real Branch",
+        service_name="Bath",
+        customer_name="Linh Tran",
+        customer_phone="0900000000",
+        customer_email=None,
+        price_vnd=100_000,
+        pet_name="Milo",
+        note="",
+        cancellation_reason=None,
+        status="pending",
+      ),
+      GroomingBooking(
+        slot_id=slot.id,
+        customer_id=None,
+        branch_id=day.branch_id,
+        service_id=slot.service_id,
+        booking_date=date.today(),
+        starts_at=time(10, 0),
+        branch_name="Real Branch",
+        service_name="Bath",
+        customer_name="An Nguyen",
+        customer_phone="0900000001",
+        customer_email=None,
+        price_vnd=100_000,
+        pet_name="Mochi",
+        note="",
+        cancellation_reason=None,
+        status="pending",
+      ),
+    ],
+  )
+  db_session.commit()
+
+  page = GroomingBookingRepository(db_session).list_admin_bookings_page(
+    limit=20,
+    offset=0,
+    search="mIlO",
+  )
+
+  assert page["total"] == 1
+  assert page["items"][0].customer_name == "Linh Tran"
+
+
+def test_admin_branch_page_returns_total_and_ordered_rows(db_session: Session) -> None:
+  make_slot(db_session)
+  db_session.add(
+    GroomingBranch(
+      name="Another Branch",
+      address="2 Main Street",
+      phone="",
+      is_active=False,
+    ),
+  )
+  db_session.commit()
+
+  items, total = GroomingBookingUseCases(
+    GroomingBookingRepository(db_session),
+  ).list_admin_branches_page(limit=1, offset=0)
+
+  assert total == 2
+  assert len(items) == 1
+  assert items[0].name == "Another Branch"
+
+
+def test_delete_branch_soft_deletes_and_hides_it_from_lists(db_session: Session) -> None:
+  slot = make_slot(db_session)
+  day = db_session.get(GroomingBookingDay, slot.booking_day_id)
+  assert day is not None
+  branch = db_session.get(GroomingBranch, day.branch_id)
+  assert branch is not None
+
+  deleted = GroomingBookingRepository(db_session).delete_branch(branch.id)
+
+  assert deleted is True
+  assert branch.deleted_at is not None
+  assert branch.is_active is False
+  assert GroomingBookingRepository(db_session).list_branches(active_only=False) == []
+
+
 def test_admin_schedule_days_include_persisted_open_state(db_session: Session) -> None:
   slot = make_slot(db_session)
   day = db_session.get(GroomingBookingDay, slot.booking_day_id)
@@ -186,6 +340,7 @@ def test_pending_guest_booking_reserves_capacity(db_session: Session) -> None:
     pet_name="Milo",
     customer_name="Guest",
     customer_phone="0900000001",
+    customer_email="guest@example.com",
   )
   day = db_session.get(GroomingBookingDay, slot.booking_day_id)
   assert day is not None
@@ -201,6 +356,60 @@ def test_pending_guest_booking_reserves_capacity(db_session: Session) -> None:
     repository.create_booking(payload, None)
 
 
+def test_grooming_checkout_creates_order_payment_and_booking_together(
+  db_session: Session,
+) -> None:
+  user = User(id=uuid4(), email="grooming-customer@example.com", password_hash="hash")
+  slot = make_slot(db_session, user=user)
+  day = db_session.get(GroomingBookingDay, slot.booking_day_id)
+  assert day is not None
+  day.is_open = True
+  slot.is_enabled = True
+  db_session.commit()
+
+  payment = OrderRepository(db_session).create_checkout(
+    CheckoutCreateRequest(
+      payment_method="PAYOS",
+      customer_email=user.email,
+      grooming={
+        "slot_id": slot.id,
+        "pet_name": "Milo",
+        "customer_name": "Checkout Customer",
+        "customer_phone": "0900000000",
+        "customer_email": user.email,
+      },
+    ),
+    user.id,
+    user,
+  )
+
+  assert payment.amount_vnd == 100_000
+  assert payment.status == "PENDING"
+  assert len(payment.orders) == 1
+  order = payment.orders[0]
+  assert isinstance(order, Order)
+  assert order.order_type == "GROOMING"
+  assert order.grooming_booking_id is not None
+  booking = db_session.get(GroomingBooking, order.grooming_booking_id)
+  assert booking is not None
+  assert booking.status == "pending"
+  assert booking.customer_id == user.id
+  assert db_session.scalar(
+    select(Payment).where(Payment.id == payment.id),
+  ) is not None
+  with pytest.raises(BookingCapacityError, match="fully booked"):
+    GroomingBookingRepository(db_session).create_booking(
+      BookingCreateRequest(
+        slot_id=slot.id,
+        pet_name="Milo",
+        customer_name="Another Customer",
+        customer_phone="0900000001",
+        customer_email="guest@example.com",
+      ),
+      None,
+    )
+
+
 def test_locked_slot_rejects_new_booking(db_session: Session) -> None:
   slot = make_slot(db_session)
 
@@ -211,6 +420,7 @@ def test_locked_slot_rejects_new_booking(db_session: Session) -> None:
         pet_name="Milo",
         customer_name="Guest",
         customer_phone="0900000001",
+        customer_email="guest@example.com",
       ),
       None,
     )
@@ -231,6 +441,7 @@ def test_available_dates_include_fully_booked_open_day(db_session: Session) -> N
       pet_name="Milo",
       customer_name="Guest",
       customer_phone="0900000001",
+      customer_email="guest@example.com",
     ),
     None,
   )
@@ -317,6 +528,7 @@ def test_booking_rejects_today_slot_before_current_time(
         pet_name="Milo",
         customer_name="Guest",
         customer_phone="0900000001",
+        customer_email="guest@example.com",
       ),
       None,
     )
@@ -342,6 +554,7 @@ def test_signed_in_booking_uses_saved_profile_contact(db_session: Session) -> No
       pet_name="Milo",
       customer_name="Ignored Name",
       customer_phone="0900000099",
+      customer_email=user.email,
     ),
     user,
   )
@@ -372,7 +585,11 @@ def test_booking_creation_queues_immediate_confirmation_email(
 
   background_tasks = BackgroundTasks()
   booking = create_booking_route(
-    BookingCreateRequest(slot_id=slot.id, pet_name="Milo"),
+    BookingCreateRequest(
+      slot_id=slot.id,
+      pet_name="Milo",
+      customer_email=user.email,
+    ),
     background_tasks,
     user,
     GroomingBookingUseCases(GroomingBookingRepository(db_session)),
@@ -434,7 +651,11 @@ def test_customer_can_only_cancel_their_own_booking(
 
   repository = GroomingBookingRepository(db_session)
   booking = repository.create_booking(
-    BookingCreateRequest(slot_id=slot.id, pet_name="Milo"),
+    BookingCreateRequest(
+      slot_id=slot.id,
+      pet_name="Milo",
+      customer_email=owner.email,
+    ),
     owner,
   )
   missing_booking, should_send_email = repository.update_booking_status(
@@ -475,7 +696,11 @@ def test_accept_booking_then_complete_and_reject_invalid_transition(
 
   repository = GroomingBookingRepository(db_session)
   booking = repository.create_booking(
-    BookingCreateRequest(slot_id=slot.id, pet_name="Milo"),
+    BookingCreateRequest(
+      slot_id=slot.id,
+      pet_name="Milo",
+      customer_email=user.email,
+    ),
     user,
   )
   with pytest.raises(BookingStatusTransitionError):
@@ -537,7 +762,11 @@ def test_cancelling_booking_sends_email_without_duplicates(
 
   repository = GroomingBookingRepository(db_session)
   booking = repository.create_booking(
-    BookingCreateRequest(slot_id=slot.id, pet_name="Milo"),
+    BookingCreateRequest(
+      slot_id=slot.id,
+      pet_name="Milo",
+      customer_email=user.email,
+    ),
     user,
   )
   if initial_status == "accepted":
