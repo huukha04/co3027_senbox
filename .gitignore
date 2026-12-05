@@ -2,4 +2,18 @@
 .env.*
 !.env.example
 
-.venv
+.venv/
+
+.vscode/
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+node_modules/
+dist/
+coverage/
