@@ -41,7 +41,9 @@ xác định user hiện tại. Response địa chỉ có thể chứa `user_id`
 Trang admin đăng nhập qua `POST /auth/admin/login` bằng username/password riêng
 trong bảng `admins`. Token admin được lưu riêng và chỉ gửi tới các API admin,
 không dùng chung với token customer. Root admin được khởi tạo từ `APP_ROOT_ADMIN_PASSWORD`;
-root có thể cấp tài khoản admin qua `POST /admin/admins`.
+root có thể tạo tài khoản nhân viên bằng email qua `POST /admin/admins`; hệ thống
+sinh username và gửi mật khẩu tạm thời qua email (cần cấu hình SMTP). Admin quản
+lý vận đơn tại `/admin/deliveries`.
 
 Xem Swagger tại `http://127.0.0.1:8000/docs` để kiểm tra API.
 

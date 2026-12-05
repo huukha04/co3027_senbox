@@ -20,7 +20,7 @@ Read all file .md in Project
 - Keep grooming feature documentation in this section, not in README files. The generated OpenAPI snapshot remains the API reference.
 - Services, branches, schedules, customer profiles, and bookings use backend APIs and database records; do not hardcode or startup-seed demo data in the application.
 - Admin grooming navigation has separate pages for bookings, services, branches, and open schedules.
-- Service APIs: `GET /grooming/services`; admin CRUD via `/admin/grooming/services`. Services have fixed VND prices, active/draft status, display order, and an admin audit field.
+- Service APIs: `GET /grooming/services`; admin CRUD via `/admin/grooming/services`. Services have fixed VND prices, active/draft status, display order, an image URL with attribution/source, and an admin audit field. The customer booking page renders the image URL and source credit stored on each service.
 - Branch APIs: customer list at `GET /grooming/branches`; admin list/create/update at `/admin/grooming/branches`.
 - Schedule APIs: admin reads `/admin/grooming/schedule`, lists date states through `/admin/grooming/schedule/days`, opens/closes days through `/admin/grooming/schedule/day`, and updates existing service slots through `PATCH /admin/grooming/schedule/slot/{slot_id}`.
 - The admin schedule page shows a five-day horizontal window starting today, with past dates excluded and each date marked open/closed; selecting a date reveals its slot setup.
@@ -29,6 +29,8 @@ Read all file .md in Project
 - Customer contact details for signed-in bookings are managed through `/customer/profile`; guests provide their name and phone at booking time.
 - A booking day with no schedule record is closed. New service time slots are disabled until an admin opens the day and enables each slot.
 - Pending and confirmed bookings reserve slot capacity. Guests provide their name and phone; signed-in customers use contact details saved in Account Overview.
+- Grooming appointments may be added to the shared cart as drafts; create the booking and reserve its slot only inside the atomic checkout transaction. A checkout can create separate `RETAIL`, `SUBSCRIPTION`, and `GROOMING` orders, link them to one `Payment`, and store each line in `OrderDetail`.
 - Keep branch/day/slot administration and booking status changes in sync through the existing grooming booking API helpers.
 - The local development database currently has three clearly named sample branches for UI/testing only. Do not copy those rows into production or add automatic seeding.
+- The currently configured development database has five manually added active grooming services: Tắm và sấy chó (150,000 VND), Tắm và sấy mèo (180,000 VND), Cắt tỉa lông chó (350,000 VND), Cắt móng thú cưng (60,000 VND), and Vệ sinh tai và mắt (70,000 VND). These are ordinary database records, not startup seed data; check existing records before adding more and never copy them to production.
 
