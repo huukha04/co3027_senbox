@@ -4,7 +4,16 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     restart: unless-stopped
-  
+    env_file:
+      - ./backend/.env
+    ports:
+      - "127.0.0.1:8000:8000"
+
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:4173:4173"
