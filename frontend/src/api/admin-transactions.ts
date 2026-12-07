@@ -11,6 +11,8 @@ export type AdminTransactionOrder = {
   order_type: string
   status: string
   amount_vnd: number
+  subscription_cycles?: number | null
+  subscription_cycle_number?: number | null
   created_at: string
 }
 

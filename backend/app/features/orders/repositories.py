@@ -297,7 +297,9 @@ class OrderRepository:
     ]
     if not items:
       raise OrderError("The subscription does not have any renewable items")
-    payload = OrderCreateRequest(
+    # Renewals reuse contact details already accepted on the initial order, so they are
+    # not re-validated (older orders may predate the current address format rules).
+    payload = OrderCreateRequest.model_construct(
       order_type="SUBSCRIPTION",
       payment_method="PAYOS",
       items=items,

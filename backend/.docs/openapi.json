@@ -5817,6 +5817,28 @@
             "type": "integer",
             "title": "Amount Vnd"
           },
+          "subscription_cycles": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subscription Cycles"
+          },
+          "subscription_cycle_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subscription Cycle Number"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",

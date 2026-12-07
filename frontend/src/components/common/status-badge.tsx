@@ -21,9 +21,9 @@ const toneClasses: Record<StatusTone, { badge: string; dot: string }> = {
 const statusTones: Record<string, StatusTone> = {
   // Orders and deliveries
   PENDING_PAYMENT: "sun",
-  CONFIRMED: "brand",
-  PACKING: "lilac",
-  SHIPPING: "sky",
+  CONFIRMED: "sky",
+  PACKING: "brand",
+  SHIPPING: "lilac",
   DELIVERED: "leaf",
   DELIVERY_FAILED: "danger",
   CANCELLED: "neutral",
@@ -42,6 +42,8 @@ const statusTones: Record<string, StatusTone> = {
   ACTIVE: "leaf",
   PAUSED: "sun",
   EXPIRED: "neutral",
+  RENEWAL_DUE: "sun",
+  FULFILLMENT_BLOCKED: "danger",
   // Catalog / generic
   active: "leaf",
   draft: "neutral",

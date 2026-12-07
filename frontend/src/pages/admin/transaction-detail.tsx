@@ -23,6 +23,17 @@ import {
 
 const translations: PageTranslations = {
   en: {
+    Prepaid: "Prepaid",
+    "Cycle {number}": "Cycle {number}",
+    "{count} prepaid cycles": "{count} prepaid cycles",
+    Confirmed: "Confirmed",
+    Packing: "Packing",
+    Shipping: "Shipping",
+    Delivered: "Delivered",
+    "Delivery failed": "Delivery failed",
+    Cancelled: "Cancelled",
+    "Pending payment": "Pending payment",
+    "Payment failed": "Payment failed",
     "Transaction details": "Transaction details",
     "Back to transactions": "Back to transactions",
     "Loading transaction...": "Loading transaction...",
@@ -54,6 +65,17 @@ const translations: PageTranslations = {
     "Cash on delivery": "Cash on delivery",
   },
   vi: {
+    Prepaid: "Đã trả trước",
+    "Cycle {number}": "Kỳ {number}",
+    "{count} prepaid cycles": "Trả trước {count} kỳ",
+    Confirmed: "Đã xác nhận",
+    Packing: "Đang đóng gói",
+    Shipping: "Đang giao",
+    Delivered: "Đã giao",
+    "Delivery failed": "Giao thất bại",
+    Cancelled: "Đã hủy",
+    "Pending payment": "Chờ thanh toán",
+    "Payment failed": "Thanh toán lỗi",
     "Transaction details": "Chi tiết giao dịch",
     "Back to transactions": "Quay lại giao dịch",
     "Loading transaction...": "Đang tải giao dịch...",
@@ -84,6 +106,17 @@ const translations: PageTranslations = {
     Grooming: "Chăm sóc",
     "Cash on delivery": "Thanh toán khi nhận hàng",
   },
+}
+
+const orderStatusLabels: Record<string, string> = {
+  PENDING_PAYMENT: "Pending payment",
+  CONFIRMED: "Confirmed",
+  PACKING: "Packing",
+  SHIPPING: "Shipping",
+  DELIVERED: "Delivered",
+  DELIVERY_FAILED: "Delivery failed",
+  CANCELLED: "Cancelled",
+  PAYMENT_FAILED: "Payment failed",
 }
 
 const statusLabels: Record<AdminTransactionStatus, string> = {
@@ -206,8 +239,24 @@ export default function TransactionDetailPage() {
                 <TableRow key={order.id}>
                   <TableCell className="font-medium">{order.order_code}</TableCell>
                   <TableCell>{orderTypeLabel(order.order_type)}</TableCell>
-                  <TableCell>{order.status}</TableCell>
-                  <TableCell>{formatVnd(order.amount_vnd)}</TableCell>
+                  <TableCell>
+                    <StatusBadge status={order.status}>{t(orderStatusLabels[order.status] ?? order.status)}</StatusBadge>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {order.subscription_cycle_number != null ? (
+                      <>
+                        <span className="font-medium text-ink-leaf">{t("Prepaid")}</span>
+                        <p className="text-xs text-muted-foreground">{t("Cycle {number}", { number: order.subscription_cycle_number })}</p>
+                      </>
+                    ) : (
+                      <>
+                        {formatVnd(order.amount_vnd)}
+                        {(order.subscription_cycles ?? 0) > 1 && (
+                          <p className="text-xs text-muted-foreground">{t("{count} prepaid cycles", { count: order.subscription_cycles ?? 0 })}</p>
+                        )}
+                      </>
+                    )}
+                  </TableCell>
                   <TableCell>{formatDate(order.created_at)}</TableCell>
                 </TableRow>
               ))}

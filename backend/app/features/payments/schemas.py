@@ -13,6 +13,8 @@ class AdminTransactionOrderResponse(BaseModel):
   order_type: str
   status: str
   amount_vnd: int
+  subscription_cycles: int | None = None
+  subscription_cycle_number: int | None = None
   created_at: datetime
 
   @classmethod
@@ -23,6 +25,8 @@ class AdminTransactionOrderResponse(BaseModel):
       order_type=order.order_type,
       status=order.status,
       amount_vnd=order.amount_vnd,
+      subscription_cycles=order.subscription_cycles,
+      subscription_cycle_number=order.subscription_cycle_number,
       created_at=order.created_at,
     )
 

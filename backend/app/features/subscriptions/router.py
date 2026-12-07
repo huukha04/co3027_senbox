@@ -110,10 +110,9 @@ def renew_subscription(
   )
   if subscription is None:
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subscription not found")
-  if subscription.status not in {"RENEWAL_DUE", "PAYMENT_FAILED"} or subscription.cycles_remaining > 0:
-    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Subscription is not due for renewal")
-  if subscription.next_billing_at > datetime.now(timezone.utc):
-    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The renewal date has not arrived")
+  # Customers may top up extra cycles at any time; paid cycles are queued after the remaining ones.
+  if subscription.status not in {"ACTIVE", "RENEWAL_DUE", "PAYMENT_FAILED"}:
+    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Subscription cannot be renewed")
 
   repository = OrderRepository(db)
   pending_order = db.scalar(

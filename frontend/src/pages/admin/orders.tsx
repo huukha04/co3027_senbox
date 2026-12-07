@@ -27,6 +27,10 @@ import {
 
 const translations: PageTranslations = {
   en: {
+    "+{count} more items": "+{count} more items",
+    Prepaid: "Prepaid",
+    "Cycle {number}": "Cycle {number}",
+    "{count} prepaid cycles": "{count} prepaid cycles",
     "Order management": "Order management",
     "View and filter customer orders. Update payment, delivery, and Grooming status in their respective sections.": "View and filter customer orders. Update payment, delivery, and Grooming status in their respective sections.",
     Search: "Search",
@@ -65,6 +69,10 @@ const translations: PageTranslations = {
     "No items": "No items",
   },
   vi: {
+    "+{count} more items": "+{count} sản phẩm khác",
+    Prepaid: "Đã trả trước",
+    "Cycle {number}": "Kỳ {number}",
+    "{count} prepaid cycles": "Trả trước {count} kỳ",
     "Order management": "Quản lý đơn hàng",
     "View and filter customer orders. Update payment, delivery, and Grooming status in their respective sections.": "Tra cứu và lọc đơn hàng. Cập nhật trạng thái thanh toán, giao hàng và Grooming tại từng mục quản lý tương ứng.",
     Search: "Tìm kiếm",
@@ -273,17 +281,39 @@ export default function OrdersPage() {
                     )}
                   </TableCell>
                   <TableCell className="whitespace-normal">{t(orderTypeLabels[order.order_type])}</TableCell>
-                  <TableCell className="max-w-72 whitespace-normal break-words text-xs">
-                    {order.items.length === 0
-                      ? t("No items")
-                      : order.items.map((item) => `${item.name} × ${item.quantity}`).join(", ")}
+                  <TableCell
+                    className="max-w-72 whitespace-normal text-xs"
+                    title={order.items.map((item) => `${item.name} × ${item.quantity}`).join(", ")}
+                  >
+                    {order.items.length === 0 ? t("No items") : (
+                      <>
+                        <p className="line-clamp-2 break-words">{order.items[0].name} × {order.items[0].quantity}</p>
+                        {order.items.length > 1 && (
+                          <p className="mt-0.5 text-muted-foreground">{t("+{count} more items", { count: order.items.length - 1 })}</p>
+                        )}
+                      </>
+                    )}
                   </TableCell>
                   <TableCell>
                     <StatusBadge status={order.status}>
                       {t(statusLabels[order.status] ?? "Pending payment")}
                     </StatusBadge>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">{formatVnd(order.amount_vnd)}</TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {order.subscription_cycle_number != null ? (
+                      <>
+                        <span className="font-medium text-ink-leaf">{t("Prepaid")}</span>
+                        <p className="text-xs text-muted-foreground">{t("Cycle {number}", { number: order.subscription_cycle_number })}</p>
+                      </>
+                    ) : (
+                      <>
+                        {formatVnd(order.amount_vnd)}
+                        {(order.subscription_cycles ?? 0) > 1 && (
+                          <p className="text-xs text-muted-foreground">{t("{count} prepaid cycles", { count: order.subscription_cycles ?? 0 })}</p>
+                        )}
+                      </>
+                    )}
+                  </TableCell>
                   <TableCell className="whitespace-nowrap">{formatDate(order.created_at)}</TableCell>
                   <TableCell>
                     {order.payment_id ? (

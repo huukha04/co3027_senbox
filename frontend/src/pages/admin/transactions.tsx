@@ -26,6 +26,7 @@ import {
 
 const translations: PageTranslations = {
   en: {
+    "+{count} orders": "+{count} orders",
     "Transaction management": "Transaction management",
     "Review PayOS and COD payments. Payment status is synchronized from PayOS and cannot be changed here.": "Review PayOS and COD payments. Payment status is synchronized from PayOS and cannot be changed here.",
     Search: "Search",
@@ -52,6 +53,7 @@ const translations: PageTranslations = {
     "Cash on delivery": "Cash on delivery",
   },
   vi: {
+    "+{count} orders": "+{count} đơn",
     "Transaction management": "Quản lý giao dịch",
     "Review PayOS and COD payments. Payment status is synchronized from PayOS and cannot be changed here.": "Theo dõi thanh toán PayOS và COD. Trạng thái thanh toán đồng bộ từ PayOS và không thể sửa tại đây.",
     Search: "Tìm kiếm",
@@ -189,7 +191,17 @@ export default function TransactionsPage() {
           </form>
 
           {error && <p role="alert" className="text-sm text-destructive">{t(error)}</p>}
-          <Table>
+          <Table className="min-w-[1080px] table-fixed">
+            <colgroup>
+              <col className="w-[130px]" />
+              <col className="w-[210px]" />
+              <col className="w-[200px]" />
+              <col className="w-[110px]" />
+              <col className="w-[120px]" />
+              <col className="w-[140px]" />
+              <col className="w-[110px]" />
+              <col className="w-[60px]" />
+            </colgroup>
             <TableHeader>
               <TableRow>
                 <SortableHead label={t("Payment code")} sortKey="payment_code" sort={sort} onSort={changeSort} />
@@ -210,8 +222,19 @@ export default function TransactionsPage() {
               ) : transactions.map((transaction) => (
                 <TableRow key={transaction.id}>
                   <TableCell className="font-medium">{transaction.payment_code}</TableCell>
-                  <TableCell>{transaction.customer_email}</TableCell>
-                  <TableCell>{transaction.orders.map((order) => order.order_code).join(", ") || "—"}</TableCell>
+                  <TableCell className="truncate" title={transaction.customer_email}>{transaction.customer_email}</TableCell>
+                  <TableCell title={transaction.orders.map((order) => order.order_code).join(", ")}>
+                    {transaction.orders.length === 0 ? "—" : (
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate">{transaction.orders[0].order_code}</span>
+                        {transaction.orders.length > 1 && (
+                          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                            {t("+{count} orders", { count: transaction.orders.length - 1 })}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell>{transaction.payment_method === "COD" ? t("Cash on delivery") : "PayOS"}</TableCell>
                   <TableCell>{formatVnd(transaction.amount_vnd)}</TableCell>
                   <TableCell>
@@ -219,7 +242,7 @@ export default function TransactionsPage() {
                       {t(statusLabels[transaction.status as AdminTransactionStatus] ?? transaction.status)}
                     </StatusBadge>
                   </TableCell>
-                  <TableCell>{formatDate(transaction.created_at)}</TableCell>
+                  <TableCell className="whitespace-normal text-xs">{formatDate(transaction.created_at)}</TableCell>
                   <TableCell>
                     <Link
                       to={`/admin/transactions/${encodeURIComponent(transaction.id)}`}

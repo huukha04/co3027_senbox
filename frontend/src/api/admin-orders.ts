@@ -31,6 +31,8 @@ export type AdminOrder = {
     order_type: string
   }>
   payment_id: string | null
+  subscription_cycles?: number | null
+  subscription_cycle_number?: number | null
   created_at: string
 }
 

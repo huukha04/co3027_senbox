@@ -101,6 +101,32 @@ function getErrorMessage(error: unknown, fallback: string): string {
   return fallback
 }
 
+/** Lets the customer clear and retype the quantity; the value is committed on blur or Enter (1–99). */
+function QuantityInput({ label, value, onChange }: { label: string; value: number; onChange: (quantity: number) => void }) {
+  const [draft, setDraft] = useState(String(value))
+  useEffect(() => { setDraft(String(value)) }, [value])
+  const commit = () => {
+    const parsed = Math.trunc(Number(draft))
+    const next = Number.isFinite(parsed) && parsed >= 1 ? Math.min(parsed, 99) : value
+    setDraft(String(next))
+    if (next !== value) onChange(next)
+  }
+  return (
+    <Input
+      aria-label={label}
+      type="number"
+      inputMode="numeric"
+      min={1}
+      max={99}
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commit() } }}
+      className="h-8 w-20"
+    />
+  )
+}
+
 export default function CartCheckoutPage() {
   const t = useTranslations(translations)
   const { user } = useCustomerAuth()
@@ -213,14 +239,10 @@ export default function CartCheckoutPage() {
                       <Link to={`/products/${encodeURIComponent(item.slug)}`} className="font-semibold hover:text-primary">{item.name}</Link>
                       <p className="mt-1 text-sm text-muted-foreground">{formatVnd(item.priceVnd)}</p>
                       <div className="mt-2 flex items-center gap-2">
-                        <Input
-                          aria-label={`${t("Order items")} ${item.name}`}
-                          type="number"
-                          min={0}
-                          max={99}
+                        <QuantityInput
+                          label={`${t("Order items")} ${item.name}`}
                           value={item.quantity}
-                          onChange={(event) => updateQuantity(item.productId, Number(event.target.value))}
-                          className="h-8 w-20"
+                          onChange={(quantity) => updateQuantity(item.productId, quantity)}
                         />
                         <Button type="button" variant="link" className="h-8 px-1 text-destructive" onClick={() => updateQuantity(item.productId, 0)}>{t("Remove")}</Button>
                       </div>

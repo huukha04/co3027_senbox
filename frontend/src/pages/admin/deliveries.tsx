@@ -37,6 +37,7 @@ import {
 
 const translations: PageTranslations = {
   en: {
+    Prepaid: "Prepaid",
     Waybills: "Waybills",
     "Track retail and prepaid Box shipments, update fulfillment status, and save carrier tracking details.": "Track retail and prepaid Box shipments, update fulfillment status, and save carrier tracking details.",
     Search: "Search",
@@ -104,6 +105,7 @@ const translations: PageTranslations = {
     "Showing {start}–{end} of {total}": "Showing {start}–{end} of {total}",
   },
   vi: {
+    Prepaid: "Đã trả trước",
     Waybills: "Vận đơn",
     "Track retail and prepaid Box shipments, update fulfillment status, and save carrier tracking details.": "Theo dõi đơn lẻ và các kỳ Box trả trước, cập nhật trạng thái xử lý và thông tin vận chuyển.",
     Search: "Tìm kiếm",
@@ -583,7 +585,7 @@ export default function DeliveriesPage() {
                           {order.order_type === "SUBSCRIPTION" && order.subscription_cycle_number
                             ? t("Box cycle {number}", { number: order.subscription_cycle_number })
                             : t("Retail")}
-                          {" · "}{formatVnd(order.amount_vnd)}
+                          {" · "}{order.subscription_cycle_number ? t("Prepaid") : formatVnd(order.amount_vnd)}
                         </p>
                       </TableCell>
                       <TableCell>
@@ -662,7 +664,7 @@ export default function DeliveriesPage() {
                     ? t("Box cycle {number}", { number: detailOrder.subscription_cycle_number })
                     : t("Retail")}
                   {" · "}
-                  {formatVnd(detailOrder.amount_vnd)}
+                  {detailOrder.subscription_cycle_number ? t("Prepaid") : formatVnd(detailOrder.amount_vnd)}
                 </>
               )}
             </DialogDescription>
