@@ -38,33 +38,77 @@ export type AuthSession = {
   accessToken: string
 }
 
+export const GOOGLE_REDIRECT_KEY = "senbox_google_redirect"
+
+export type OTPChallenge = {
+  otp_required: true
+  challenge_id: string
+  expires_in: number
+  resend_after: number
+}
+
+export type AuthResult = AuthSession | OTPChallenge
+
+export function isOTPChallenge(value: AuthResult): value is OTPChallenge {
+  return "otp_required" in value && value.otp_required === true
+}
+
 function displayNameFromEmail(email: string) {
   return email.split("@")[0]?.replace(/[._-]+/g, " ") || "SenBox member"
 }
 
-export async function loginWithApi(
-  payload: LoginPayload,
-  displayName?: string,
-): Promise<AuthSession> {
-  const { data } = await axiosInstance.post<BackendTokenResponse>("/auth/login", payload)
-
+function toSession(data: BackendTokenResponse, displayName?: string): AuthSession {
   return {
-    user: {
-      id: data.user.id,
-      email: data.user.email,
-      name: displayName?.trim() || displayNameFromEmail(data.user.email),
-    },
+    user: { id: data.user.id, email: data.user.email,
+      name: displayName?.trim() || displayNameFromEmail(data.user.email) },
     accessToken: data.access_token,
   }
 }
 
-export async function registerWithApi(payload: RegisterPayload): Promise<AuthSession> {
-  await axiosInstance.post<BackendUser>("/auth/register", {
-    email: payload.email,
-    password: payload.password,
-  })
+export async function loginWithApi(payload: LoginPayload, displayName?: string): Promise<AuthResult> {
+  const { data } = await axiosInstance.post<BackendTokenResponse | OTPChallenge>("/auth/login", payload, { timeout: 30_000 })
+  if ("otp_required" in data) return data
+  return toSession(data, displayName)
+}
 
+export async function registerWithApi(payload: RegisterPayload): Promise<AuthResult> {
+  const { data } = await axiosInstance.post<BackendUser | OTPChallenge>("/auth/register", payload, { timeout: 30_000 })
+  if ("otp_required" in data) return data
   return loginWithApi(payload)
+}
+
+export async function verifyEmailOTP(challengeId: string, code: string): Promise<AuthSession> {
+  const { data } = await axiosInstance.post<BackendTokenResponse>("/auth/otp/verify", { challenge_id: challengeId, code })
+  return toSession(data)
+}
+
+export async function resendEmailOTP(challengeId: string): Promise<OTPChallenge> {
+  const { data } = await axiosInstance.post<OTPChallenge>("/auth/otp/resend", { challenge_id: challengeId }, { timeout: 30_000 })
+  return data
+}
+
+export async function getAuthOptions(): Promise<{ email_otp_enabled: boolean; google_enabled: boolean }> {
+  const { data } = await axiosInstance.get("/auth/options")
+  return data
+}
+
+export async function startGoogleSignIn(): Promise<string> {
+  const { data } = await axiosInstance.post<{ authorization_url: string }>("/auth/google/start", {}, { withCredentials: true })
+  const url = new URL(data.authorization_url)
+  if (url.origin !== "https://accounts.google.com" || url.pathname !== "/o/oauth2/v2/auth") {
+    throw new Error("Unexpected Google authorization URL")
+  }
+  return url.href
+}
+
+export async function redeemGoogleSignIn(): Promise<AuthSession> {
+  const { data } = await axiosInstance.post<BackendTokenResponse>("/auth/google/redeem", {}, { withCredentials: true })
+  return toSession(data)
+}
+
+export function safeAuthRedirect(value: string | null): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//") || /[\\\u0000-\u001f\u007f]/.test(value)) return "/"
+  return value
 }
 
 export async function getCurrentSession(): Promise<CustomerAuthUser | null> {

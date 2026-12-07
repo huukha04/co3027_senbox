@@ -8,8 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.features.auth.models import User
 from app.core.database import SessionLocal
-from app.features.inventory.models import InventoryMovement
 from app.features.orders.models import Order, OrderDetail
+from app.features.orders.reservations import ReservationError, consume_holds, held_reservations, lock_products
+from app.features.payments.models import OrderPaymentState, Payment
 from app.features.products.models import Product
 from app.features.subscriptions.models import CustomerSubscription
 
@@ -37,7 +38,45 @@ def _process_one_due_subscription(db: Session, now: datetime) -> bool:
     subscription.status = "RENEWAL_DUE"
     return True
 
+  purchase_orders = list(db.scalars(
+    select(Order).where(
+      or_(Order.id == subscription.initial_order_id, Order.subscription_id == subscription.id),
+      Order.subscription_cycle_number.is_(None),
+    ).order_by(Order.id).with_for_update(),
+  ))
+  states = list(db.scalars(select(OrderPaymentState).where(
+    OrderPaymentState.order_id.in_([order.id for order in purchase_orders]),
+    OrderPaymentState.settled_payment_id.is_not(None),
+  )))
+  state_by_order = {state.order_id: state for state in states}
+  cycle_number = subscription.cycles_delivered + 1
+  delivery_order = db.scalar(
+    select(Order).where(
+      Order.subscription_id == subscription.id,
+      Order.subscription_cycle_number == cycle_number,
+    ).with_for_update(),
+  )
+  if delivery_order is not None:
+    paid_ids = {payment.id for payment in delivery_order.payments if payment.status == "PAID"}
+    owners = [order for order in purchase_orders if order.id in state_by_order
+              and state_by_order[order.id].settled_payment_id in paid_ids]
+  else:
+    # Legacy single-package subscriptions may create each delivery only when due.
+    owners = [order for order in purchase_orders if order.id in state_by_order]
+  if len(owners) != 1:
+    subscription.status = "FULFILLMENT_BLOCKED"
+    logger.error("Subscription %s has ambiguous paid cycle ownership", subscription.id)
+    return True
+  source_order = owners[0]
+  payment = db.get(Payment, state_by_order[source_order.id].settled_payment_id)
+  if payment is None or payment.status != "PAID":
+    subscription.status = "FULFILLMENT_BLOCKED"
+    logger.error("Subscription %s has no settled package payment", subscription.id)
+    return True
+  reservations = held_reservations(db, [source_order.id])
+  products_by_id = lock_products(db, [row.product_id for row in reservations])
   products: list[tuple[Product, dict[str, object], int]] = []
+  quantities: dict[UUID, int] = {}
   for item in subscription.items:
     product_id_value = item.get("product_id")
     quantity = item.get("quantity")
@@ -51,11 +90,7 @@ def _process_one_due_subscription(db: Session, now: datetime) -> bool:
       subscription.status = "FULFILLMENT_BLOCKED"
       logger.error("Subscription %s has an invalid product ID", subscription.id)
       return True
-    product = db.scalar(
-      select(Product)
-      .where(Product.id == product_id)
-      .with_for_update(),
-    )
+    product = products_by_id.get(product_id)
     if (
       product is None
       or product.stock_quantity < quantity
@@ -69,46 +104,13 @@ def _process_one_due_subscription(db: Session, now: datetime) -> bool:
       )
       return True
     products.append((product, item, quantity))
+    quantities[product_id] = quantities.get(product_id, 0) + quantity
 
   if not products:
     subscription.status = "FULFILLMENT_BLOCKED"
     logger.error("Subscription %s has no valid prepaid items", subscription.id)
     return True
 
-  package_orders = list(
-    db.scalars(
-      select(Order)
-      .where(
-        or_(
-          Order.id == subscription.initial_order_id,
-          Order.subscription_id == subscription.id,
-        ),
-      )
-      .order_by(Order.created_at.desc()),
-    ),
-  )
-  payment = next(
-    (
-      payment
-      for order in package_orders
-      for payment in sorted(order.payments, key=lambda row: row.created_at, reverse=True)
-      if payment.status == "PAID"
-    ),
-    None,
-  )
-  if payment is None:
-    subscription.status = "FULFILLMENT_BLOCKED"
-    logger.error("Subscription %s has no settled package payment", subscription.id)
-    return True
-
-  cycle_number = subscription.cycles_delivered + 1
-  source_order = next(
-    (
-      order for order in package_orders
-      if order.id == subscription.initial_order_id or order.subscription_id == subscription.id
-    ),
-    None,
-  )
   customer_email = (
     source_order.customer_email
     if source_order is not None
@@ -118,14 +120,6 @@ def _process_one_due_subscription(db: Session, now: datetime) -> bool:
     subscription.status = "FULFILLMENT_BLOCKED"
     logger.error("Subscription %s has no customer email", subscription.id)
     return True
-  delivery_order = db.scalar(
-    select(Order)
-    .where(
-      Order.subscription_id == subscription.id,
-      Order.subscription_cycle_number == cycle_number,
-    )
-    .with_for_update(),
-  )
   create_delivery_details = delivery_order is None
   if delivery_order is None:
     delivery_order = Order(
@@ -146,10 +140,16 @@ def _process_one_due_subscription(db: Session, now: datetime) -> bool:
       subscription_cycle_number=cycle_number,
       scheduled_delivery_at=subscription.next_billing_at,
     )
+  try:
+    consume_holds(
+      db, sorted(reservations, key=lambda row: (row.created_at, str(row.id))), products_by_id, quantities,
+      f"Prepaid subscription cycle {subscription.cycles_delivered + 1} for {subscription.pet_name}",
+    )
+  except ReservationError:
+    subscription.status = "FULFILLMENT_BLOCKED"
+    logger.error("Subscription %s cannot consume its own prepaid stock", subscription.id)
+    return True
   for line_number, (product, item, quantity) in enumerate(products, start=1):
-    before = product.stock_quantity
-    product.stock_quantity -= quantity
-    product.reserved_quantity -= quantity
     if create_delivery_details:
       delivery_order.details.append(
         OrderDetail(
@@ -167,15 +167,6 @@ def _process_one_due_subscription(db: Session, now: datetime) -> bool:
           ),
         ),
       )
-    db.add(
-      InventoryMovement(
-        product_id=product.id,
-        quantity_delta=-quantity,
-        quantity_before=before,
-        quantity_after=product.stock_quantity,
-        reason=f"Prepaid subscription cycle {cycle_number} for {subscription.pet_name}",
-      ),
-    )
 
   if delivery_order not in payment.orders:
     payment.orders.append(delivery_order)

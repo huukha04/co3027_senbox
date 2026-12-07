@@ -17,7 +17,7 @@ from app.features.grooming_bookings.models import (
 from app.features.inventory.models import InventoryMovement
 from app.features.orders.models import Order, OrderDetail, payment_orders
 from app.features.orders.repositories import AdminOrderRepository
-from app.features.payments.models import Payment
+from app.features.payments.models import Payment, PaymentReview
 from app.features.products.models import Product
 from app.features.subscriptions.models import CustomerSubscription
 
@@ -34,6 +34,7 @@ def dashboard_session():
     GroomingBookingDay.__table__,
     Order.__table__,
     Payment.__table__,
+    PaymentReview.__table__,
     payment_orders,
     OrderDetail.__table__,
     CustomerSubscription.__table__,

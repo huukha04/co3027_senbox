@@ -158,6 +158,9 @@ class BookingResponse(BaseModel):
   cancellation_reason: str | None
   status: BookingStatus
   created_at: datetime
+  payment_id: UUID | None = None
+  payment_status: str | None = None
+  reservation_expires_at: datetime | None = None
 
   model_config = {"from_attributes": True}
 

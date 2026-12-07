@@ -24,7 +24,7 @@ def list_admin_transactions(
   q: str = Query(default="", max_length=100),
   status_filter: str = Query(
     default="all",
-    pattern=r"^(all|PENDING|PAID|FAILED)$",
+    pattern=r"^(all|PENDING|PAID|FAILED|REVIEW_REQUIRED)$",
   ),
   sort_by: Literal["created_at", "payment_code", "customer", "method", "status", "amount"] = Query(default="created_at"),
   sort_dir: Literal["asc", "desc"] = Query(default="desc"),

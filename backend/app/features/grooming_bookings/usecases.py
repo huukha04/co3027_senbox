@@ -1,3 +1,4 @@
+from app.features.grooming_bookings.errors import BookingUnavailableError
 from datetime import date
 from uuid import UUID
 
@@ -94,7 +95,7 @@ class GroomingBookingUseCases:
     payload: BookingCreateRequest,
     current_user: User | None,
   ):
-    return self.repository.create_booking(payload, current_user)
+    raise BookingUnavailableError("Create grooming appointments through checkout")
 
   def list_customer_bookings(self, customer_id: UUID):
     return self.repository.list_customer_bookings(customer_id)

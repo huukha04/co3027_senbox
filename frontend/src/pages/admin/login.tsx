@@ -1,6 +1,8 @@
 import { useState, type SubmitEvent } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { getAdminLoginErrorMessage, loginAdmin } from "@/api/admin-auth"
+import type { OTPChallenge } from "@/api/auth"
+import EmailOTPForm from "@/components/common/email-otp-form"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -49,14 +51,16 @@ export default function AdminSignInPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [challenge, setChallenge] = useState<OTPChallenge | null>(null)
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setError("")
     setIsSubmitting(true)
     try {
-      await loginAdmin({ username, password })
-      navigate(getRedirectPath(location.state), { replace: true })
+      const next = await loginAdmin({ username, password })
+      if (next) { setChallenge(next); setPassword("") }
+      else navigate(getRedirectPath(location.state), { replace: true })
     } catch (loginError: unknown) {
       setError(
         getAdminLoginErrorMessage(
@@ -76,7 +80,7 @@ export default function AdminSignInPage() {
         <CardDescription>{t("Sign in to manage SenBox operations.")}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form className="grid gap-4" onSubmit={submit}>
+        {challenge ? <EmailOTPForm admin challenge={challenge} onSuccess={() => navigate(getRedirectPath(location.state), { replace: true })} onCancel={() => setChallenge(null)} /> : <form className="grid gap-4" onSubmit={submit}>
           <label className="grid gap-1.5 text-sm font-medium">
             {t("Username")}
             <Input type="text" autoComplete="username" required value={username} onChange={(event) => setUsername(event.target.value)} />
@@ -89,7 +93,7 @@ export default function AdminSignInPage() {
           <Button type="submit" disabled={isSubmitting} className="bg-primary text-primary-foreground hover:bg-primary/90">
             {isSubmitting ? t("Signing in...") : t("Sign in")}
           </Button>
-        </form>
+        </form>}
       </CardContent>
     </Card>
   )

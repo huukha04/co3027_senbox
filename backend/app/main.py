@@ -9,7 +9,6 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import MetaData, Table, inspect, select, text
 from sqlalchemy import update
 from sqlalchemy.exc import SQLAlchemyError
@@ -45,9 +44,17 @@ from app.features.pets import models as pet_models  # noqa: F401
 from app.features.subscriptions import models as subscription_models  # noqa: F401
 from app.features.subscriptions.delivery import process_due_subscription_cycles
 from app.core.config import settings
+from app.features.auth.maintenance import run_auth_challenge_cleanup_worker, OAuthCallbackLogFilter
+from app.core.security import configure_security, validate_security_runtime
 from app.core.database import Base, SessionLocal, engine, get_db
 from app.features.orders.models import Order, OrderDetail
 from app.features.payments.models import Payment
+from app.features.payments.migrations import (
+  migrate_checkout_idempotency,
+  migrate_payment_reservations,
+)
+from app.features.payments.expiry import process_expired_payment_holds
+from app.features.payments.reconciliation import reconcile_payment_batch
 from app.router import router
 
 # Show the application's own INFO logs (email delivery, payments) next to uvicorn's.
@@ -59,6 +66,7 @@ if not _app_logger.handlers:
   _app_logger.addHandler(_app_log_handler)
 
 logger = logging.getLogger(__name__)
+logging.getLogger("uvicorn.access").addFilter(OAuthCallbackLogFilter())
 
 
 async def run_subscription_delivery_worker() -> None:
@@ -68,6 +76,27 @@ async def run_subscription_delivery_worker() -> None:
     except SQLAlchemyError:
       logger.exception("Could not process due prepaid subscription cycles")
     await asyncio.sleep(60)
+
+
+async def run_payment_expiry_worker() -> None:
+  while True:
+    try:
+      await asyncio.to_thread(process_expired_payment_holds)
+    except SQLAlchemyError:
+      logger.exception("Could not release expired payment reservations")
+    await asyncio.sleep(30)
+
+
+async def run_payment_reconciliation_worker() -> None:
+  cursor = None
+  while True:
+    try:
+      cursor, tasks = await asyncio.to_thread(reconcile_payment_batch, cursor)
+      await tasks()
+    except Exception:
+      # CancelledError inherits BaseException, so shutdown still propagates.
+      logger.exception("Could not reconcile pending payment batch")
+    await asyncio.sleep(settings.app.payment_reconciliation_interval_seconds)
 
 
 def bootstrap_root_admin() -> None:
@@ -958,6 +987,7 @@ def migrate_guest_checkout_schema() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+  await asyncio.to_thread(validate_security_runtime, app)
   Base.metadata.create_all(bind=engine)
   with SessionLocal() as db:
     seed_default_shipping_carriers(db)
@@ -976,22 +1006,28 @@ async def lifespan(app: FastAPI):
   migrate_guest_checkout_schema()
   migrate_legacy_grooming_bookings()
   migrate_grooming_service_image_url()
+  migrate_checkout_idempotency(engine)
+  migrate_payment_reservations(engine)
   bootstrap_root_admin()
 
   if settings.app.env in {"local", "development"}:
     export_openapi_schema(app)
 
   delivery_worker = asyncio.create_task(run_subscription_delivery_worker())
+  expiry_worker = asyncio.create_task(run_payment_expiry_worker())
+  workers = [delivery_worker, expiry_worker]
+  if settings.app.env != "test":
+    workers.append(asyncio.create_task(run_auth_challenge_cleanup_worker()))
+  if settings.app.payment_reconciliation_enabled and settings.app.env != "test":
+    workers.append(asyncio.create_task(run_payment_reconciliation_worker()))
   logger.info("Application started")
 
   try:
     yield
   finally:
-    delivery_worker.cancel()
-    try:
-      await delivery_worker
-    except asyncio.CancelledError:
-      pass
+    for worker in workers:
+      worker.cancel()
+    await asyncio.gather(*workers, return_exceptions=True)
     engine.dispose()
     logger.info("Application stopped")
 
@@ -1002,17 +1038,7 @@ app = FastAPI(
   lifespan=lifespan,
 )
 
-app.add_middleware(
-  CORSMiddleware,
-  allow_origins=[
-    origin.strip()
-    for origin in settings.app.cors_origins.split(",")
-    if origin.strip()
-  ],
-  allow_credentials=True,
-  allow_methods=["*"],
-  allow_headers=["*"],
-)
+configure_security(app)
 
 app.include_router(router)
 

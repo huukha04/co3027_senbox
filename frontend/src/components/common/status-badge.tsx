@@ -32,6 +32,7 @@ const statusTones: Record<string, StatusTone> = {
   PENDING: "sun",
   PAID: "leaf",
   FAILED: "danger",
+  REVIEW_REQUIRED: "sun",
   UNPAID: "sun",
   // Grooming bookings
   pending: "sun",

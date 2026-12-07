@@ -4,7 +4,6 @@ import {
   Navigate,
   Outlet,
   useLocation,
-  useSearchParams,
 } from "react-router-dom"
 import AdminLayout from "@/components/layout/admin/layout"
 import AuthLayout from "@/components/layout/auth/layout"
@@ -35,6 +34,7 @@ import HomePage from "@/pages/customer/home"
 import OrderTrackingPage from "@/pages/customer/order-tracking"
 import PublicOrderTrackingPage from "@/pages/customer/public-order-tracking"
 import PaymentProcessingPage from "@/pages/customer/payment-processing"
+import PaymentReturnRedirect from "@/pages/customer/payment-return"
 import PetProfilePage from "@/pages/customer/pet-profile"
 import PetProfilesPage from "@/pages/customer/pet-profiles"
 import ProductDetailPage from "@/pages/customer/product-detail"
@@ -68,14 +68,6 @@ function RequireCustomer({ children }: { children: ReactNode }) {
 
 function Protected({ children }: { children: ReactNode }) {
   return <RequireCustomer>{children}</RequireCustomer>
-}
-
-function PaymentReturnRedirect() {
-  const [params] = useSearchParams()
-  const paymentId = params.get("paymentId") ?? params.get("orderId")
-  return paymentId
-    ? <Navigate to={`/payment/${encodeURIComponent(paymentId)}?fromPayOS=1`} replace />
-    : <Navigate to="/track-order" replace />
 }
 
 function LegacyShopRedirect() {
@@ -142,6 +134,7 @@ export const router = createBrowserRouter([
       { path: "delivery-policy", element: <DeliveryPolicyPage /> },
       { path: "returns", element: <ReturnsPolicyPage /> },
       { path: "payment/return", element: <PaymentReturnRedirect /> },
+      { path: "payment/cancel", element: <PaymentReturnRedirect /> },
       { path: "payment/:orderId", element: <PaymentProcessingPage /> },
       { path: "account/subscriptions", element: <Protected><SubscriptionManagementPage /></Protected> },
       { path: "account/pets", element: <Protected><PetProfilesPage /></Protected> },

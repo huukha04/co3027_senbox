@@ -38,6 +38,9 @@ const translations: PageTranslations = {
     "Paid": "Paid",
     "Unpaid": "Unpaid",
     "Payment failed": "Payment failed",
+    "Payment needs review": "Payment needs review",
+    "Do not pay again. Contact support with the order reference.": "Do not pay again. Contact support with the order reference.",
+    "Contact support": "Contact support",
     "Retry payment": "Retry payment",
     "Back to account": "Back to account",
   },
@@ -70,6 +73,9 @@ const translations: PageTranslations = {
     "Paid": "Đã thanh toán",
     "Unpaid": "Chưa thanh toán",
     "Payment failed": "Thanh toán thất bại",
+    "Payment needs review": "Thanh toán cần kiểm tra",
+    "Do not pay again. Contact support with the order reference.": "Bạn đừng thanh toán thêm. Hãy liên hệ hỗ trợ và cung cấp mã đơn hàng.",
+    "Contact support": "Liên hệ hỗ trợ",
     "Retry payment": "Thanh toán lại",
     "Back to account": "Về tài khoản",
   },
@@ -130,7 +136,7 @@ export default function OrderTrackingPage() {
           setError("")
           setRequestVersion((current) => current + 1)
         }}>{t("Try again")}</Button>}
-        <div><Button render={<Link to="/account/overview?tab=orders" />} variant="link">{t("Back to account")}</Button></div>
+        <div><Button render={<Link to="/account/overview?tab=orders" />} nativeButton={false} variant="link">{t("Back to account")}</Button></div>
       </Card>
     )
   }
@@ -196,9 +202,15 @@ export default function OrderTrackingPage() {
         <div className="space-y-5">
           <Card className="border-border p-5 shadow-none">
             <h2 className="font-bold">{t("Payment")}</h2>
-            <p className="mt-3 text-sm">{paymentLabel} · {t("Payment status")}: {order.payment_status === "PAID" ? t("Paid") : order.payment_status === "FAILED" ? t("Payment failed") : t("Unpaid")}</p>
+            <p className="mt-3 text-sm">{paymentLabel} · {t("Payment status")}: {order.payment_status === "REVIEW_REQUIRED" ? t("Payment needs review") : order.payment_status === "PAID" ? t("Paid") : order.payment_status === "FAILED" ? t("Payment failed") : t("Unpaid")}</p>
+            {order.payment_status === "REVIEW_REQUIRED" && (
+              <div className="mt-3 space-y-3 rounded-lg bg-tint-sun p-3 text-sm text-ink-sun">
+                <p>{t("Do not pay again. Contact support with the order reference.")}</p>
+                <Button render={<Link to="/support#contact" />} nativeButton={false} variant="outline">{t("Contact support")}</Button>
+              </div>
+            )}
             {["PENDING", "FAILED"].includes(order.payment_status) && order.payment_method === "PAYOS" && order.payment_id && (
-              <Button render={<Link to={`/payment/${encodeURIComponent(order.payment_id)}`} />} className="mt-4 w-full rounded-lg bg-primary text-primary-foreground hover:bg-primary/90">{t("Retry payment")}</Button>
+              <Button render={<Link to={`/payment/${encodeURIComponent(order.payment_id)}`} />} nativeButton={false} className="mt-4 w-full rounded-lg bg-primary text-primary-foreground hover:bg-primary/90">{t("Retry payment")}</Button>
             )}
           </Card>
           {order.shipping_address && (

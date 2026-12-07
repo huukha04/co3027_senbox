@@ -2,7 +2,7 @@ import type { SortDirection } from "@/api/pagination"
 import axios from "axios"
 import axiosInstance from "@/api/axiosInstance"
 
-export type AdminTransactionStatus = "PENDING" | "PAID" | "FAILED"
+export type AdminTransactionStatus = "PENDING" | "PAID" | "FAILED" | "REVIEW_REQUIRED"
 export type AdminTransactionStatusFilter = AdminTransactionStatus | "all"
 
 export type AdminTransactionOrder = {
@@ -26,6 +26,8 @@ export type AdminTransaction = {
   payos_order_code: number | null
   payos_payment_link_id: string | null
   failure_reason: string | null
+  review_reason?: string | null
+  amount_received_vnd?: number | null
   created_at: string
   orders: AdminTransactionOrder[]
 }

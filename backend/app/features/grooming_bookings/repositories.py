@@ -360,36 +360,47 @@ class GroomingBookingRepository:
       if _is_slot_not_in_past(booking_date, slot.starts_at, now)
     ]
 
-  def create_booking(
+  def _lock_available_slot(
     self,
-    payload: BookingCreateRequest,
-    current_user: User | None,
-    *,
-    commit: bool = True,
-  ) -> GroomingBooking:
+    slot_id: UUID,
+  ) -> tuple[GroomingServiceSlot, GroomingBookingDay, GroomingService, GroomingBranch]:
     slot = self.db.scalar(
       select(GroomingServiceSlot)
-      .where(GroomingServiceSlot.id == payload.slot_id)
-      .with_for_update(),
+      .where(GroomingServiceSlot.id == slot_id)
+      .with_for_update()
+      .execution_options(populate_existing=True),
     )
     if slot is None or not slot.is_enabled:
       raise BookingUnavailableError("The selected time is no longer available")
 
-    day = self.db.get(GroomingBookingDay, slot.booking_day_id)
-    service = self.db.get(GroomingService, slot.service_id)
-    branch = None if day is None else self._find_branch(day.branch_id)
+    day = self.db.get(GroomingBookingDay, slot.booking_day_id, populate_existing=True)
+    service = self.db.get(GroomingService, slot.service_id, populate_existing=True)
+    branch = None if day is None else self.db.get(
+      GroomingBranch,
+      day.branch_id,
+      populate_existing=True,
+    )
     if (
       day is None
       or not day.is_open
       or not _is_slot_not_in_past(day.booking_date, slot.starts_at)
       or branch is None
       or not branch.is_active
+      or branch.deleted_at is not None
       or service is None
       or service.status != "active"
       or service.deleted_at is not None
     ):
       raise BookingUnavailableError("The selected time is no longer available")
+    return slot, day, service, branch
 
+
+  def create_checkout_booking(
+    self,
+    payload: BookingCreateRequest,
+    current_user: User | None,
+  ) -> GroomingBooking:
+    slot, day, service, branch = self._lock_available_slot(payload.slot_id)
     if current_user is None:
       customer_name = (payload.customer_name or "").strip()
       customer_phone = (payload.customer_phone or "").strip()
@@ -429,15 +440,26 @@ class GroomingBookingRepository:
       status="pending",
     )
     self.db.add(booking)
-    if commit:
-      self.db.commit()
-      self.db.refresh(booking)
-    else:
-      self.db.flush()
+    self.db.flush()
     return booking
 
+
+  def reopen_checkout_booking(self, booking: GroomingBooking) -> None:
+    slot, _, _, _ = self._lock_available_slot(booking.slot_id)
+    if booking.status != "cancelled" or booking.cancellation_reason not in {
+      "PAYMENT_FAILED",
+      "PAYMENT_HOLD_EXPIRED",
+    }:
+      raise BookingUnavailableError("This booking cannot be reopened; create a new checkout")
+    if self._count_reservations(slot.id) >= slot.capacity:
+      raise BookingCapacityError("This time is fully booked")
+    booking.status = "pending"
+    booking.cancellation_reason = None
+    self.db.flush()
+
+
   def list_customer_bookings(self, customer_id: UUID) -> list[GroomingBooking]:
-    return list(
+    return self._with_checkout_details(list(
       self.db.scalars(
         select(GroomingBooking)
         .where(GroomingBooking.customer_id == customer_id)
@@ -447,10 +469,10 @@ class GroomingBookingRepository:
           GroomingBooking.created_at.desc(),
         ),
       ),
-    )
+    ))
 
   def list_admin_bookings(self) -> list[GroomingBooking]:
-    return list(
+    return self._with_checkout_details(list(
       self.db.scalars(
         select(GroomingBooking).order_by(
           GroomingBooking.booking_date.desc(),
@@ -458,7 +480,7 @@ class GroomingBookingRepository:
           GroomingBooking.created_at.desc(),
         ),
       ),
-    )
+    ))
 
   def list_admin_bookings_page(
     self,
@@ -525,7 +547,7 @@ class GroomingBookingRepository:
         counts[booking_status] = count
     counts["all"] = sum(counts.values())
     return {
-      "items": items,
+      "items": self._with_checkout_details(items),
       "total": total,
       "limit": limit,
       "offset": offset,
@@ -537,13 +559,62 @@ class GroomingBookingRepository:
     booking_id: UUID,
     customer_phone: str,
   ) -> GroomingBooking | None:
-    return self.db.scalar(
+    booking = self.db.scalar(
       select(GroomingBooking).where(
         GroomingBooking.id == booking_id,
         GroomingBooking.customer_id.is_(None),
         GroomingBooking.customer_phone == customer_phone,
       ),
     )
+    if booking is not None:
+      self._with_checkout_details([booking])
+    return booking
+
+  def _with_checkout_details(
+    self,
+    bookings: list[GroomingBooking],
+  ) -> list[GroomingBooking]:
+    from app.features.orders.models import Order
+    from app.features.payments.models import OrderPaymentState, Payment
+    from app.features.payments.obligations import get_current_payment_for_order
+
+    by_id = {booking.id: booking for booking in bookings}
+    for booking in bookings:
+      booking.payment_id = None
+      booking.payment_status = None
+      booking.reservation_expires_at = None
+    if not bookings:
+      return bookings
+    rows = self.db.execute(
+      select(
+        Order.grooming_booking_id,
+        Order.id,
+        Payment.id,
+        Payment.status,
+        OrderPaymentState.expires_at,
+      )
+      .select_from(Order)
+      .outerjoin(OrderPaymentState, OrderPaymentState.order_id == Order.id)
+      .outerjoin(
+        Payment,
+        Payment.id == func.coalesce(
+          OrderPaymentState.settled_payment_id,
+          OrderPaymentState.current_payment_id,
+        ),
+      )
+      .where(Order.grooming_booking_id.in_(by_id)),
+    )
+    for booking_id, order_id, payment_id, payment_status, expires_at in rows:
+      if payment_id is None:
+        legacy_payment = get_current_payment_for_order(self.db, order_id)
+        if legacy_payment is not None:
+          payment_id, payment_status = legacy_payment.id, legacy_payment.status
+      booking = by_id[booking_id]
+      booking.payment_id = payment_id
+      booking.payment_status = payment_status
+      booking.reservation_expires_at = expires_at
+    return bookings
+
 
   def update_booking_status(
     self,
@@ -552,18 +623,72 @@ class GroomingBookingRepository:
     *,
     customer_id: UUID | None = None,
   ) -> tuple[GroomingBooking | None, bool]:
+    from app.features.orders.models import Order
+    from app.features.payments.obligations import (
+      get_current_payment_for_order,
+      lock_payment_obligation,
+    )
+
     statement = select(GroomingBooking).where(GroomingBooking.id == booking_id)
     if customer_id is not None:
       statement = statement.where(GroomingBooking.customer_id == customer_id)
-    booking = self.db.scalar(statement.with_for_update())
+    booking = self.db.scalar(statement)
+    if booking is None:
+      return None, False
+    order = self.db.scalar(
+      select(Order).where(Order.grooming_booking_id == booking.id),
+    )
+    payment = None
+    if order is not None:
+      payment = get_current_payment_for_order(self.db, order.id)
+      if payment is None:
+        raise BookingStatusTransitionError("This booking has no linked payment; contact support")
+      locked = lock_payment_obligation(self.db, payment)
+      payment = locked.payment
+      order = next((item for item in locked.orders if item.id == order.id), None)
+      if order is None:
+        raise BookingStatusTransitionError("Booking and payment no longer match; contact support")
+      current_payment = get_current_payment_for_order(self.db, order.id)
+      if current_payment is None or current_payment.id != payment.id:
+        raise BookingStatusTransitionError("Payment state changed; refresh this booking")
+
+    self.db.scalar(
+      select(GroomingServiceSlot)
+      .where(GroomingServiceSlot.id == booking.slot_id)
+      .with_for_update(),
+    )
+    booking = self.db.scalar(
+      statement.execution_options(populate_existing=True).with_for_update(),
+    )
     if booking is None:
       return None, False
     previous_status = booking.status
+    if payload.status in {"accepted", "completed"}:
+      if payment is None or payment.status != "PAID" or order.status != "CONFIRMED":
+        raise BookingStatusTransitionError("A confirmed, paid checkout is required for this booking")
+      if payload.status == "completed" and _is_slot_not_in_past(
+        booking.booking_date,
+        booking.starts_at,
+      ):
+        raise BookingStatusTransitionError("Cannot complete a booking before its appointment starts")
     if payload.status == previous_status:
+      self._with_checkout_details([booking])
       return booking, False
     if payload.status not in ALLOWED_STATUS_TRANSITIONS.get(previous_status, ()):
       raise BookingStatusTransitionError(
         f"Cannot change booking status from {previous_status} to {payload.status}",
+      )
+    if payload.status == "cancelled" and payment is not None:
+      if payment.status in {"PAID", "REVIEW_REQUIRED"}:
+        raise BookingStatusTransitionError(
+          "Paid bookings require support review before cancellation or refund",
+        )
+      raise BookingStatusTransitionError(
+        "Cancel this booking from its payment page so the entire checkout stays consistent",
+      )
+    if payload.status == "cancelled" and payment is None and previous_status != "pending":
+      raise BookingStatusTransitionError(
+        "An unlinked confirmed booking needs support review before cancellation",
       )
     should_send_cancellation_email = (
       previous_status in RESERVING_STATUSES and payload.status == "cancelled"
@@ -587,6 +712,7 @@ class GroomingBookingRepository:
       )
     self.db.commit()
     self.db.refresh(booking)
+    self._with_checkout_details([booking])
     return booking, should_send_cancellation_email
 
   def _find_branch(self, branch_id: UUID) -> GroomingBranch | None:

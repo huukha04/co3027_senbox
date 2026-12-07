@@ -1,12 +1,12 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Index, Integer, String, Table, Text, UniqueConstraint
+from sqlalchemy import BigInteger, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, String, Table, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, TimestampMixin, UUIDPrimaryKeyMixin
-from app.features.payments.models import Payment
+from app.features.payments.models import OrderPaymentState, Payment
 
 
 payment_orders = Table(
@@ -91,6 +91,8 @@ class Order(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     secondary=payment_orders,
     back_populates="orders",
   )
+  payment_state: Mapped["OrderPaymentState | None"] = relationship(back_populates="order", uselist=False)
+  stock_reservations: Mapped[list["OrderStockReservation"]] = relationship(back_populates="order")
 
 
 class OrderDetail(UUIDPrimaryKeyMixin, Base):
@@ -117,3 +119,24 @@ class OrderDetail(UUIDPrimaryKeyMixin, Base):
   retail_price_vnd: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
   order: Mapped[Order] = relationship(back_populates="details")
+
+
+class OrderStockReservation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+  __tablename__ = "order_stock_reservations"
+  __table_args__ = (
+    CheckConstraint("quantity > 0", name="ck_order_reservation_quantity"),
+    CheckConstraint("held_quantity >= 0 AND consumed_quantity >= 0 AND released_quantity >= 0", name="ck_order_reservation_counts"),
+    CheckConstraint("quantity = held_quantity + consumed_quantity + released_quantity", name="ck_order_reservation_balance"),
+    Index("uq_order_product_held_reservation", "order_id", "product_id", unique=True,
+          postgresql_where=text("held_quantity > 0"), sqlite_where=text("held_quantity > 0")),
+  )
+
+  order_id: Mapped[UUID] = mapped_column(ForeignKey("orders.id", ondelete="RESTRICT"), nullable=False, index=True)
+  product_id: Mapped[UUID] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"), nullable=False, index=True)
+  quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+  held_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+  consumed_quantity: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+  released_quantity: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+  expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+  close_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
+  order: Mapped[Order] = relationship(back_populates="stock_reservations")

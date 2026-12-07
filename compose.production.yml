@@ -1,0 +1,94 @@
+services:
+  backend:
+    env_file:
+      - ./deploy/private/app.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rate-limiter:
+        condition: service_healthy
+    networks:
+      proxy:
+        ipv4_address: 172.30.250.3
+      data:
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  frontend:
+    build:
+      context: .
+      dockerfile: deploy/frontend.Dockerfile
+      args:
+        VITE_API_URL: /api
+        VITE_SITE_URL: ${APP_PUBLIC_URL:?Run Compose with --env-file deploy/private/app.env}
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      proxy:
+        ipv4_address: 172.30.250.2
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file:
+      - ./deploy/private/postgres.env
+    volumes:
+      - senbox-postgres-data:/var/lib/postgresql/data
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+
+  rate-limiter:
+    image: redis:7-alpine
+    restart: unless-stopped
+    user: "999:999"
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    volumes:
+      - ./deploy/private/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    networks:
+      - data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(awk '/^requirepass / {print $$2}' /usr/local/etc/redis/redis.conf | tr -d '\\r') redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  proxy:
+    ipam:
+      config:
+        - subnet: 172.30.250.0/29
+  data:
+    internal: true
+
+volumes:
+  senbox-postgres-data:
+    name: senbox-postgres-data

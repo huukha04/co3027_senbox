@@ -14,6 +14,8 @@ from app.features.admins.schemas import (
   AdminStaffListResponse,
   AdminTokenResponse,
 )
+from app.features.auth import email_otp
+from app.features.auth.schemas import OTPChallengeResponse, OTPResendRequest, OTPVerifyRequest
 from app.features.admins.usecases import AdminAuthUseCases, AdminInvitationError
 
 
@@ -27,12 +29,15 @@ def get_admin_auth_usecases(
   return AdminAuthUseCases(AdminRepository(db))
 
 
-@auth_router.post("/login", response_model=AdminTokenResponse)
+@auth_router.post("/login", response_model=AdminTokenResponse | OTPChallengeResponse)
 def admin_login(
   payload: AdminLoginRequest,
   usecases: AdminAuthUseCases = Depends(get_admin_auth_usecases),
 ):
   try:
+    if settings.app.admin_email_otp_enabled:
+      admin = usecases.verify_credentials(payload.username, payload.password)
+      return email_otp.issue(usecases.repository.db, email_otp.admin_email(admin), admin.password_hash, "admin_login", admin_id=admin.id)
     admin, access_token = usecases.login(payload.username, payload.password)
   except ValueError as exc:
     raise HTTPException(
@@ -87,3 +92,17 @@ def list_admins(
     "items": usecases.repository.list_staff(),
     "can_create_staff": current_admin.username == "root",
   }
+
+
+@auth_router.post("/otp/verify", response_model=AdminTokenResponse)
+def verify_admin_email_otp(payload: OTPVerifyRequest, db: Session = Depends(get_db)):
+  if not settings.app.admin_email_otp_enabled:
+    raise HTTPException(503, "Admin email verification is not enabled")
+  return email_otp.verify(db, payload.challenge_id, payload.code, admin=True)
+
+
+@auth_router.post("/otp/resend", response_model=OTPChallengeResponse)
+def resend_admin_email_otp(payload: OTPResendRequest, db: Session = Depends(get_db)):
+  if not settings.app.admin_email_otp_enabled:
+    raise HTTPException(503, "Admin email verification is not enabled")
+  return email_otp.resend(db, payload.challenge_id, admin=True)

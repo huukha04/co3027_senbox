@@ -32,3 +32,17 @@ class TokenResponse(BaseModel):
 class AuthSessionResponse(BaseModel):
   authenticated: bool
   user: UserResponse | None
+
+class OTPChallengeResponse(BaseModel):
+  otp_required: bool = True
+  challenge_id: str
+  expires_in: int
+  resend_after: int
+
+
+class OTPResendRequest(BaseModel):
+  challenge_id: str = Field(min_length=32, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+class OTPVerifyRequest(OTPResendRequest):
+  code: str = Field(pattern=r"^[0-9]{6}$")

@@ -2,6 +2,7 @@ from fastapi import (
   APIRouter,
   Depends,
   HTTPException,
+  Request,
   status,
 )
 from sqlalchemy.exc import IntegrityError
@@ -12,6 +13,7 @@ from app.core.database import get_db
 from app.features.auth.repositories import AuthRepository
 from app.features.auth.dependencies import get_optional_current_user
 from app.features.auth.models import User
+from app.features.auth import email_otp, google_oauth
 from app.features.auth.usecases import AuthUseCases
 from app.features.auth.schemas import (
   AuthSessionResponse,
@@ -19,6 +21,7 @@ from app.features.auth.schemas import (
   RegisterRequest,
   TokenResponse,
   UserResponse,
+  OTPChallengeResponse, OTPResendRequest, OTPVerifyRequest,
 )
 
 
@@ -41,7 +44,7 @@ def get_session_status(
 
 @router.post(
   "/register",
-  response_model=UserResponse,
+  response_model=UserResponse | OTPChallengeResponse,
   status_code=status.HTTP_201_CREATED,
 )
 def register(
@@ -49,6 +52,11 @@ def register(
   usecases: AuthUseCases = Depends(get_auth_usecases),
 ):
   try:
+    if settings.app.email_otp_enabled:
+      email = payload.email.strip().lower()
+      if usecases.repository.find_user_by_email(email) is not None:
+        raise ValueError("Email is already registered")
+      return email_otp.issue(usecases.repository.db, email, usecases.passwords.hash(payload.password), "register")
     return usecases.register(payload.email, payload.password)
   except ValueError as exc:
     raise HTTPException(
@@ -62,12 +70,15 @@ def register(
     ) from None
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse | OTPChallengeResponse)
 def login(
   payload: LoginRequest,
   usecases: AuthUseCases = Depends(get_auth_usecases),
 ):
   try:
+    if settings.app.email_otp_enabled:
+      user = usecases.verify_credentials(payload.email, payload.password)
+      return email_otp.issue(usecases.repository.db, user.email, user.password_hash, "login", user.id)
     user, access_token = usecases.login(payload.email, payload.password)
   except ValueError as exc:
     raise HTTPException(
@@ -81,3 +92,38 @@ def login(
     expires_in=settings.app.access_token_expire_minutes * 60,
     user=user,
   )
+
+
+@router.get("/options")
+def auth_options():
+  return {"email_otp_enabled": settings.app.email_otp_enabled, "google_enabled": google_oauth.enabled()}
+
+
+@router.post("/otp/verify", response_model=TokenResponse)
+def verify_email_otp(payload: OTPVerifyRequest, db: Session = Depends(get_db)):
+  if not settings.app.email_otp_enabled:
+    raise HTTPException(503, "Email verification is not enabled")
+  return email_otp.verify(db, payload.challenge_id, payload.code)
+
+
+@router.post("/otp/resend", response_model=OTPChallengeResponse)
+def resend_email_otp(payload: OTPResendRequest, db: Session = Depends(get_db)):
+  if not settings.app.email_otp_enabled:
+    raise HTTPException(503, "Email verification is not enabled")
+  return email_otp.resend(db, payload.challenge_id)
+
+
+@router.post("/google/start")
+def start_google(request: Request, db: Session = Depends(get_db)):
+  return google_oauth.start(db, request)
+
+
+@router.get("/google/callback")
+def google_callback(request: Request, state: str | None = None, code: str | None = None,
+                    error: str | None = None, db: Session = Depends(get_db)):
+  return google_oauth.callback(db, request, state, code, error)
+
+
+@router.post("/google/redeem")
+def redeem_google(request: Request, db: Session = Depends(get_db)):
+  return google_oauth.redeem(db, request)

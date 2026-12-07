@@ -3,6 +3,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.permissions import Permission, PrincipalRole, require_permission
 from app.features.auth.models import User
 from app.features.auth.repositories import AuthRepository
 from app.shared.services.tokens import AccessTokenService
@@ -34,6 +35,7 @@ def get_optional_current_user(
   user = AuthRepository(db).find_user_by_id(user_id)
   if user is None or user.active_at is None:
     raise unauthorized_error()
+  require_permission(PrincipalRole.CUSTOMER, Permission.CUSTOMER_SELF)
   return user
 
 
@@ -52,4 +54,5 @@ def get_current_user(
   user = AuthRepository(db).find_user_by_id(user_id)
   if user is None or user.active_at is None:
     raise unauthorized_error()
+  require_permission(PrincipalRole.CUSTOMER, Permission.CUSTOMER_SELF)
   return user

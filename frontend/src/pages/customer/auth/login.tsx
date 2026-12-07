@@ -1,6 +1,6 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { getAuthErrorMessage, loginWithApi } from "@/api/auth"
+import { getAuthErrorMessage, loginWithApi, isOTPChallenge, safeAuthRedirect, type AuthSession, type OTPChallenge, redeemGoogleSignIn, GOOGLE_REDIRECT_KEY } from "@/api/auth"
 import { useCustomerAuth } from "@/components/common/customer-auth-context"
 import {
   useLanguage,
@@ -9,6 +9,8 @@ import {
 } from "@/components/common/language-context"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import EmailOTPForm from "@/components/common/email-otp-form"
+import GoogleSignIn from "@/components/common/google-sign-in"
 
 const translations: PageTranslations = {
   en: {
@@ -45,11 +47,7 @@ export default function CustomerLoginPage() {
   const t = useTranslations(translations)
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const requestedRedirect = searchParams.get("redirect") ?? "/"
-  const redirectUrl = requestedRedirect.startsWith("/")
-    && !requestedRedirect.startsWith("//")
-    ? requestedRedirect
-    : "/"
+  const redirectUrl = safeAuthRedirect(searchParams.get("redirect"))
   const redirectPath = redirectUrl.split("?")[0]
   const isPublicCheckoutRedirect = redirectPath === "/checkout"
     || redirectPath === "/grooming/book"
@@ -58,12 +56,34 @@ export default function CustomerLoginPage() {
   const [formError, setFormError] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [legalAccepted, setLegalAccepted] = useState(false)
+  const [challenge, setChallenge] = useState<OTPChallenge | null>(null)
+
+  function finish(session: AuthSession) {
+    signIn(session.user, session.accessToken)
+    navigate(redirectUrl, { replace: true })
+  }
 
   useEffect(() => {
     if (isPublicCheckoutRedirect) {
       navigate(redirectUrl, { replace: true })
     }
   }, [isPublicCheckoutRedirect, navigate, redirectUrl])
+
+  const googleStatus = searchParams.get("google")
+  async function finishGoogle() {
+    if (isSubmitting) return
+    setIsSubmitting(true)
+    setFormError("")
+    try {
+      const session = await redeemGoogleSignIn()
+      const target = safeAuthRedirect(sessionStorage.getItem(GOOGLE_REDIRECT_KEY))
+      sessionStorage.removeItem(GOOGLE_REDIRECT_KEY)
+      signIn(session.user, session.accessToken)
+      navigate(target, { replace: true })
+    } catch (cause) {
+      setFormError(getAuthErrorMessage(cause, language))
+    } finally { setIsSubmitting(false) }
+  }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -75,14 +95,23 @@ export default function CustomerLoginPage() {
     setIsSubmitting(true)
     try {
       const session = await loginWithApi({ email, password })
-      signIn(session.user, session.accessToken)
-      navigate(redirectUrl, { replace: true })
+      if (isOTPChallenge(session)) setChallenge(session)
+      else finish(session)
     } catch (error: unknown) {
       setFormError(getAuthErrorMessage(error, language))
     } finally {
       setIsSubmitting(false)
     }
   }
+
+  if (googleStatus === "ready") return (
+    <section className="space-y-4">
+      <h1 className="text-2xl font-bold">{language === "vi" ? "Hoàn tất đăng nhập Google" : "Complete Google sign-in"}</h1>
+      <Button type="button" className="w-full" disabled={isSubmitting} onClick={() => void finishGoogle()}>{language === "vi" ? "Xác nhận đăng nhập" : "Confirm sign-in"}</Button>
+      {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+      <Link to="/login" className="text-sm text-primary">{language === "vi" ? "Bắt đầu lại" : "Start again"}</Link>
+    </section>
+  )
 
   return (
     <section>
@@ -91,6 +120,8 @@ export default function CustomerLoginPage() {
         {t("Đăng nhập bằng tài khoản SenBox của bạn.")}
       </p>
 
+      {googleStatus === "error" && <p role="alert" className="mt-4 text-sm text-destructive">{language === "vi" ? "Không thể đăng nhập Google. Hãy thử lại hoặc dùng mật khẩu nếu email đã có tài khoản." : "Google sign-in failed. Try again or use your password if the email is already registered."}</p>}
+      {challenge ? <EmailOTPForm challenge={challenge} onSuccess={finish} onCancel={() => { setChallenge(null); setFormError("") }} /> : <>
       <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
         <div className="space-y-2">
           <label htmlFor="login-email" className="text-sm font-medium">{t("Email")}</label>
@@ -145,6 +176,8 @@ export default function CustomerLoginPage() {
           {isSubmitting ? t("Đang đăng nhập...") : t("Đăng nhập")}
         </Button>
       </form>
+      <GoogleSignIn accepted={legalAccepted} redirectUrl={redirectUrl} />
+      </>}
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {t("Chưa có tài khoản?")}{" "}

@@ -9,7 +9,7 @@ from app.core.database import Base
 from app.features.auth.models import User
 from app.features.grooming_bookings.models import GroomingBooking
 from app.features.orders.models import Order, payment_orders
-from app.features.payments.models import Payment
+from app.features.payments.models import Payment, PaymentReview
 from app.features.payments.repositories import AdminTransactionRepository
 from app.features.pets.models import PetProfile
 from app.features.products.models import Product
@@ -22,6 +22,7 @@ def transaction_session():
   _ = (Base, GroomingBooking, PetProfile, Product, CustomerSubscription)
   User.__table__.create(engine)
   Payment.__table__.create(engine)
+  PaymentReview.__table__.create(engine)
   Order.__table__.create(engine)
   payment_orders.create(engine)
   try:
@@ -153,3 +154,16 @@ def test_admin_transaction_search_includes_guest_checkout(
   assert page.total == 1
   assert page.items[0].customer_email == "guest@example.com"
   assert page.items[0].orders[0].order_code == "SB-GUEST-ORDER"
+
+
+def test_reviewed_payment_is_visible_with_received_amount_and_reason(transaction_session):
+  payment = create_transaction(transaction_session, email="review@example.com",
+                               status="REVIEW_REQUIRED", order_code="SB-REVIEW-ORDER")
+  payment.review = PaymentReview(reason="PAYMENT_AFTER_HOLD_EXPIRED", amount_received_vnd=100_000)
+  transaction_session.commit()
+  repository = AdminTransactionRepository(transaction_session)
+  page = repository.list_transactions(limit=20, offset=0, status_filter="REVIEW_REQUIRED")
+  assert page.total == 1 and page.items[0].id == payment.id
+  detail = repository.get_transaction(payment.id)
+  assert detail.review_reason == "PAYMENT_AFTER_HOLD_EXPIRED"
+  assert detail.amount_received_vnd == 100_000

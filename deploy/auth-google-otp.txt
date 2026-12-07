@@ -1,0 +1,94 @@
+SENBOX — GOOGLE OAUTH2/OIDC VÀ OTP EMAIL (NHÁNH DEPLOY)
+
+1. Phạm vi và thiết kế
+- Giữ nguyên RBAC Root/Staff/Customer/Guest, Argon2, JWT Bearer HS256 30 phút mặc định, rate limiter Redis và toàn bộ gói Payment Recovery. Không đổi DNS, Tunnel, PayOS hay dữ liệu hiện có.
+- Customer đăng ký: khi APP_EMAIL_OTP_ENABLED=true, /auth/register tạo challenge, gửi OTP, CHƯA tạo tài khoản, chưa cấp JWT. /auth/otp/verify mới tạo tài khoản và cấp JWT. Customer login: kiểm tra Argon2 -> OTP -> JWT. Nếu tắt cờ, giữ cơ chế cũ để không khóa người dùng trước khi cấu hình SMTP.
+- Admin OTP tùy chọn riêng: APP_ADMIN_EMAIL_OTP_ENABLED=true, root nhận mã ở APP_ROOT_ADMIN_OTP_EMAIL; staff nhận tại email trong DB. Thiếu email hoặc gửi thất bại -> 503, không cấp JWT. Admin không sử dụng Google và challenge admin không thể dùng ở endpoint customer (hoặc ngược lại).
+- Mã 6 chữ số sinh từ secrets.randbelow, chỉ lưu HMAC-SHA256 theo challenge/secret. Challenge ID random 32 bytes, DB lưu hash. Hạn 300s, tối đa 5 lần nhập, resend chờ 60s, mã cũ hết hiệu lực, không gia hạn challenge hoặc reset số lần nhập. Cập nhật compare-and-swap DB để tránh dùng mã hai lần đồng thời. Kiểm tra tài khoản còn active, email và fingerprint password_hash trước khi cấp JWT. Challenge registration tạm lưu Argon2 hash, không lưu mật khẩu thô; dọn dữ liệu hết hạn theo worker mỗi 60s.
+- Redis rate limit (production) theo IP và account/challenge; giới hạn body. Cấu hình mặc định login IP 10/60s, account 5/60s; endpoint verify/resend bị giới hạn, challenge tối đa 5 lần độc lập. Không có fallback bỏ qua OTP nếu SMTP/DB lỗi.
+- Google OAuth2 Authorization Code + PKCE S256, scope openid email; kiểm tra state ràng buộc cookie browser ngẫu nhiên, nonce, ID token RS256 qua Google JWKS, iss, aud, exp, iat, sub, email_verified và azp khi cần. Chỉ tạo Customer; định danh bằng Google sub ổn định (auth_google_identities). Không tự liên kết tài khoản email đã tồn tại; sử dụng đăng nhập mật khẩu/OTP cho tài khoản đó. Liên kết tài khoản an toàn bằng phiên đã xác thực chưa được triển khai. Tài khoản mới Google-only có mật khẩu ngẫu nhiên không được trả ra. Google login là phương thức thay thế đã được Google xác thực, không ép OTP email SenBox sau Google. Không lưu Google access/refresh/ID token.
+- Callback sử dụng one-time handoff cookie HttpOnly, Secure khi HTTPS, SameSite=Lax, sống 120s; URL chỉ chứa google=ready/error, KHÔNG có JWT. UI bấm Xác nhận đăng nhập để POST /auth/google/redeem, bắt buộc Origin đúng APP_PUBLIC_URL, consume một lần rồi cấp JWT SenBox. Start cũng kiểm tra Origin. Khi callback có lỗi/cancel, không cấp JWT. API /auth/options cho UI biết tính năng nào bật.
+- Existing JWT trước khi bật OTP vẫn hết hạn theo exp cũ. Không có server-side JWT revocation trong gói này; logout hiện tại vẫn xóa token phía client. Nếu cần vô hiệu hóa phiên cũ ngay, phải lập kế hoạch rotation APP_SECRET_KEY (ảnh hưởng phiên và challenge đang có); không tự sửa key.
+- SMTP OTP là xác thực qua email, không tuyên bố đạt chuẩn MFA chống phishing. TOTP/passkey thích hợp hơn cho Admin về lâu dài. Không tự động bổ sung OAuth login cho Admin để tránh escalation.
+
+2. Bảng endpoint (đường dẫn public thêm /api)
+POST /auth/register                  -> 201 User hoặc OTPChallengeResponse
+POST /auth/login                     -> 200 TokenResponse hoặc OTPChallengeResponse
+GET  /auth/options                   -> google_enabled, email_otp_enabled
+POST /auth/otp/verify                -> JWT customer sau mã đúng
+POST /auth/otp/resend                -> challenge sau gửi lại
+POST /auth/admin/login               -> AdminTokenResponse hoặc OTPChallengeResponse
+POST /auth/admin/otp/verify          -> JWT admin sau mã đúng
+POST /auth/admin/otp/resend          -> challenge admin sau gửi lại
+POST /auth/google/start              -> authorization_url + browser cookie
+GET  /auth/google/callback           -> 303 /login?google=ready hoặc error
+POST /auth/google/redeem             -> JWT customer từ one-time cookie
+GET  /auth/session                   -> phiên hiện có (không thay đổi)
+Lỗi chính: 401 mã sai/hết hạn/đã dùng, 429 giới hạn, 503 thiếu cấu hình hoặc gửi mail lỗi, 403 Origin sai. Lỗi Google callback redirect error.
+
+3. Cấu hình Google Auth Platform
+- Truy cập https://console.cloud.google.com/ chọn hoặc tạo project SenBox.
+- Google Auth Platform: Branding điền tên ứng dụng, email hỗ trợ/liên hệ; Audience chọn External, Testing và thêm test users (hoặc Internal nếu tổ chức Workspace phù hợp). Data Access chỉ cần openid/email, không yêu cầu Gmail/Drive API.
+- Clients > Create Client > Web application. Với Quick Tunnel, thử thêm chính xác https://<hostname-trycloudflare>/api/auth/google/callback; không thêm slash cuối. Dùng cùng origin trong APP_PUBLIC_URL, CORS và Google callback. Không thể bảo đảm Google cho phép hostname trycloudflare dùng chung: Google yêu cầu HTTPS và URI khớp tuyệt đối, còn việc xác minh domain/branding có thể cần quyền sở hữu domain. Nếu Console từ chối, không hạ cấu hình production; chạy demo OAuth riêng trên localhost với redirect URI http://localhost:8000/auth/google/callback và APP_ENV=development. Server-side redirect flow không cần JavaScript SDK hoặc Google Client Secret trên frontend.
+- Sao chép Client ID và Client Secret riêng; chỉ lưu vào backend/.env hoặc deploy/private/app.env đang dùng; không commit key, không gửi ảnh lộ key. Không cần Google API key.
+- Chính sách Google: xác minh domain/branding hoặc publish app nếu muốn mở rộng ngoài test users. Xem https://developers.google.com/identity/protocols/oauth2/web-server và https://developers.google.com/identity/openid-connect/openid-connect.
+
+4. Cấu hình thật (không ghi đè biến DB/PayOS/JWT hiện có)
+Trong triển khai Compose production, đặt các biến bên dưới trong deploy/private/app.env (đây là file env được nạp sau backend/.env, nên giá trị trùng sẽ ghi đè). Không đưa secrets vào file example hoặc git. Ở local development, có thể đặt chúng trong backend/.env:
+APP_EMAIL_OTP_ENABLED=true
+APP_ADMIN_EMAIL_OTP_ENABLED=true
+APP_ROOT_ADMIN_OTP_EMAIL=<email do root quản lý>
+APP_GOOGLE_CLIENT_ID=<Google OAuth Web client ID>
+APP_GOOGLE_CLIENT_SECRET=<Google OAuth Web client secret>
+APP_GOOGLE_REDIRECT_URI=https://<hostname-trycloudflare>/api/auth/google/callback
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_EMAIL=<email gửi OTP>
+SMTP_PASSWORD=<app password / SMTP credential>
+SMTP_TIMEOUT_SECONDS=20
+
+Trong deploy/private/app.env hiện có, xác minh (không tạo lại nếu đã có):
+APP_PUBLIC_URL=https://<hostname-trycloudflare>
+APP_CORS_ORIGINS=https://<hostname-trycloudflare>
+APP_ALLOWED_HOSTS=<hostname-trycloudflare>,127.0.0.1,localhost
+APP_ENV=production
+APP_DEBUG=false
+APP_RATE_LIMIT_STORAGE_URI=<redis URI riêng đã cấu hình>
+Giữ APP_SECRET_KEY mạnh hiện có. Nếu các biến trùng ở 2 file env, file sau trong Compose có ưu tiên; chỉ đặt một nơi hoặc đồng bộ đúng. Có thể tắt OTP Admin riêng nếu chưa có mailbox root. Bật OTP thiếu SMTP hoặc bật admin OTP thiếu email root sẽ khiến settings từ chối khởi động; thiết kế fail-closed. OTP email SMTP port 587 STARTTLS hoặc 465 TLS (module OTP hỗ trợ cả hai). Với Gmail dùng App Password nếu tài khoản đủ điều kiện 2-step verification; tài khoản tổ chức có thể cần admin hỗ trợ. Không dùng mật khẩu Gmail thông thường. Dịch vụ email khác có thể dùng SMTP credentials tương ứng.
+
+Local dev (không dùng HTTPS public): APP_PUBLIC_URL=http://localhost:5173, APP_CORS_ORIGINS=http://localhost:5173, APP_GOOGLE_REDIRECT_URI=http://localhost:8000/auth/google/callback nếu frontend VITE_API_URL=http://localhost:8000. Thêm URI local chính xác trong Google Cloud. Dùng cùng hostname localhost, không trộn 127.0.0.1 và localhost; backend/FE cross-origin dùng withCredentials cho Google cookie. Nếu sử dụng Nginx/Tunnel thì dùng URL public HTTPS và /api prefix như production.
+
+5. Triển khai (trên repo deploy đã áp dụng gói)
+- Backup database trước. Startup Base.metadata.create_all tạo 3 bảng mới auth_email_challenges, auth_google_flows, auth_google_identities. Không thay đổi cột users/admins. DB user phải có quyền tạo bảng/index theo phương thức migration hiện có. Dừng backend/worker cũ rồi rebuild cả backend và frontend; API hợp đồng OTP mới cần UI mới.
+- Trên Windows, cài Python 3.12, Docker Desktop/WSL 2, Node.js 22 và cloudflared; xem deploy/README.md để làm theo các bước chi tiết. Khởi chạy Quick Tunnel, dùng URL https do cloudflared in ra, rồi tạo private config đúng một lần bằng deploy/prepare_production.py. Không chạy lại để ghi đè credentials hoặc APP_SECRET_KEY đang dùng.
+- Từ repo root, dùng app.env làm cả Compose interpolation file và container env. Lệnh production là docker compose --env-file deploy/private/app.env -f docker-compose.yml -f compose.production.yml up -d --build.
+- Kiểm tra docker compose -f docker-compose.yml -f compose.production.yml ps và logs backend.
+- Kiểm tra https://<hostname-trycloudflare>/api/health và /api/auth/options. Frontend/Nginx bind loopback 4173, backend bind loopback 8001; Cloudflared trên Windows trỏ vào 127.0.0.1:4173, Nginx trong Compose bỏ prefix /api khi proxying tới FastAPI. Không có TLS end-to-end tới container: Cloudflare Edge kết thúc HTTPS, Cloudflared-to-Nginx là loopback HTTP. Quick Tunnel hostname đổi khi tunnel mới chạy; dùng deploy/set-quick-tunnel.ps1 để cập nhật app.env và rebuild frontend, sau đó cập nhật Google Console và webhook PayOS thủ công.
+- Hãy kiểm tra proxy ngoài (nếu có) KHÔNG ghi query string của /api/auth/google/callback; config Nginx trong gói đã tắt access_log callback, Uvicorn filter đã chặn log query callback. Với Nginx host, thêm access_log off cho location callback và proxy_pass tương ứng hoặc sử dụng format $uri không có $args. Không chặn callback bằng CAPTCHA/Cloudflare Access. Tránh cache /api/auth/*; middleware backend trả Cache-Control: no-store.
+- Không chạy test giả lập hoặc log payload OTP trên production DB. Dùng email/Google test users riêng; không ghi OTP hoặc JWT vào báo cáo.
+
+6. Test và minh chứng
+Từ repo root (venv Python 3.12, npm Node 22):
+python -m pip install -r backend/requirements-dev.txt
+python backend/scripts/run_checks.py --report backend-checks.xml
+cd frontend
+npm ci
+npm test
+npm run build
+
+Chạy trọng tâm: python backend/scripts/run_checks.py -k 'auth_google_otp or login_security or auth_services or auth_usecases or admin_auth'.
+Các test mới: backend/tests/test_auth_google_otp.py (24 case), thêm 2 test limiter trong test_login_security.py, frontend/tests/auth-google-otp.test.ts (10 case). Gói bàn giao có evidence/auth-tests.log, auth-tests.xml cho 24 test đã chạy trong harness SQLite: provider SMTP/Google giả lập, SQLAlchemy/JWT/RSA thật, pwdlib adapter thay bằng Argon2-cffi do thiếu dependency; DB engine adapter do psycopg không cài được. Đó là smoke/regression phạm vi hẹp, KHÔNG phải full deploy/production. Test limiter Redis thật, frontend Vitest/build, PostgreSQL concurrency, Docker và Google/SMTP thật chưa chạy. Không dùng số test từ manifest gói trước như kết quả mới.
+
+Demo checklist:
+[ ] /api/auth/options báo Google và OTP bật.
+[ ] Đăng ký mới -> nhận email OTP -> nhập đúng -> account được tạo/JWT.
+[ ] Đăng nhập mật khẩu đúng -> chưa có JWT -> OTP sai/hết hạn bị từ chối.
+[ ] Gửi lại mã sau 60s -> mã cũ không dùng được; nhập đúng và thử replay bị từ chối.
+[ ] Google test user -> consent -> callback -> confirm -> vào trang Customer.
+[ ] Google cancel/sai state -> không đăng nhập; email đã có local account không tự liên kết.
+[ ] Root/staff OTP theo cờ riêng; không thể dùng customer token vào admin; OTP sai bị từ chối.
+[ ] Thử SMTP lỗi trên test env -> HTTP 503, không cấp JWT; khôi phục mail rồi thử lại.
+[ ] Chụp màn hình đã che email/OTP/JWT và log status, không log key.
+[ ] Chạy regression payment đã có, không ảnh hưởng checkout và Payment Recovery.
+
+Chưa hoàn thành: JWT thu hồi phía server; OAuth account linking/khôi phục mật khẩu Google-only; TOTP/passkey; full production test và credential/consent setup. Không tuyên bố đã triển khai lên server hay đã gửi email thật.

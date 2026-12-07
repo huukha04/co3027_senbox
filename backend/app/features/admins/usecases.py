@@ -22,13 +22,17 @@ class AdminAuthUseCases:
     self.passwords = PasswordService()
     self.access_tokens = AccessTokenService()
 
-  def login(self, username: str, password: str) -> tuple[Admin, str]:
+  def verify_credentials(self, username: str, password: str) -> Admin:
     admin = self.repository.find_by_username(username.strip().lower())
     if admin is None or admin.active_at is None:
       raise ValueError("Invalid username or password")
     if not self.passwords.verify(password, admin.password_hash):
       raise ValueError("Invalid username or password")
 
+    return admin
+
+  def login(self, username: str, password: str) -> tuple[Admin, str]:
+    admin = self.verify_credentials(username, password)
     token = self.access_tokens.create(
       admin.id,
       admin.username,

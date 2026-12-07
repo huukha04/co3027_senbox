@@ -1,0 +1,40 @@
+sequenceDiagram
+    actor U as User
+    participant F as React
+    participant B as FastAPI
+    participant D as PostgreSQL
+    participant E as SMTP
+    participant G as Google OIDC
+    alt Password + OTP (when enabled)
+        U->>F: Email/username + password
+        F->>B: POST login or register
+        B->>B: Argon2 / validate input
+        B->>D: Store hashed OTP challenge, expiry
+        B->>E: Send code over TLS
+        B-->>F: OTP_REQUIRED, challenge ID
+        U->>F: Enter code
+        F->>B: POST otp/verify
+        B->>D: CAS claim, verify account and role
+        alt Code valid
+            B-->>F: SenBox JWT
+        else Code invalid/expired/replayed
+            B-->>F: 401 / 429
+        end
+    else Google Customer login
+        U->>F: Accept terms, Continue with Google
+        F->>B: POST google/start + Origin
+        B->>D: Store state hash, nonce, PKCE, browser binding
+        B-->>F: URL + HttpOnly browser cookie
+        F->>G: Authorize code + PKCE S256
+        G-->>B: Callback with code/state and browser cookie
+        B->>D: Consume matching state once
+        B->>G: Exchange code + verifier
+        G-->>B: Signed ID token
+        B->>B: Verify RSA, iss/aud/exp/nonce/email_verified
+        B->>D: Resolve stable Google sub, store one-time handoff
+        B-->>F: Redirect login?google=ready + HttpOnly cookie
+        U->>F: Confirm sign-in
+        F->>B: POST google/redeem + Origin
+        B->>D: Consume handoff once
+        B-->>F: SenBox customer JWT
+    end

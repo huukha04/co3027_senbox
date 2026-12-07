@@ -2,8 +2,11 @@ import axios from "axios"
 import axiosInstance from "@/api/axiosInstance"
 import type { CartLine } from "@/api/products"
 
-const PAYMENT_REQUEST_TIMEOUT_MS = 25_000
+const CHECKOUT_REQUEST_TIMEOUT_MS = 40_000
+const PAYMENT_CHECK_TIMEOUT_MS = 20_000
+const PAYMENT_CANCEL_TIMEOUT_MS = 60_000
 const GUEST_PAYMENT_TOKEN_PREFIX = "senbox_guest_payment_token:"
+const CHECKOUT_IDEMPOTENCY_KEY = "senbox_checkout_idempotency_key"
 
 export type Order = {
   id: string
@@ -30,6 +33,8 @@ export type Order = {
   payment_id?: string | null
   checkout_url: string | null
   qr_code: string | null
+  expires_at?: string | null
+  holds_expired?: boolean
   failure_reason: string | null
   created_at: string
   orders?: Order[]
@@ -88,19 +93,82 @@ export type CheckoutRequest = CheckoutDetails & {
 }
 
 export async function createCheckout(payload: CheckoutRequest): Promise<Order> {
-  const { data } = await axiosInstance.post<Order>(
-    "/checkout/orders",
-    payload,
-    { timeout: PAYMENT_REQUEST_TIMEOUT_MS },
-  )
-  if (data.guest_access_token) {
-    saveGuestPaymentToken(data.id, data.guest_access_token)
+  const { key, fingerprint } = await getCheckoutIdempotencyKey(payload)
+  try {
+    const { data } = await axiosInstance.post<Order>(
+      "/checkout/orders",
+      payload,
+      {
+        timeout: CHECKOUT_REQUEST_TIMEOUT_MS,
+        headers: { "Idempotency-Key": key },
+      },
+    )
+    rememberGuestPayment(data)
+    clearCheckoutIdempotencyKey(key, fingerprint)
+    return data
+  } catch (error: unknown) {
+    rememberSavedGuestPayment(error)
+    throw error
   }
-  return data
+}
+
+function clearCheckoutIdempotencyKey(key: string, fingerprint: string): void {
+  const stored = sessionStorage.getItem(CHECKOUT_IDEMPOTENCY_KEY)
+  if (!stored) return
+  try {
+    const current = JSON.parse(stored) as { key?: unknown; fingerprint?: unknown }
+    if (current.key === key && current.fingerprint === fingerprint) {
+      sessionStorage.removeItem(CHECKOUT_IDEMPOTENCY_KEY)
+    }
+  } catch {
+    sessionStorage.removeItem(CHECKOUT_IDEMPOTENCY_KEY)
+  }
+}
+
+async function getCheckoutIdempotencyKey(
+  payload: CheckoutRequest,
+): Promise<{ key: string; fingerprint: string }> {
+  if (!globalThis.crypto?.subtle || !globalThis.crypto.randomUUID) {
+    throw new Error("Secure browser cryptography is required to start checkout.")
+  }
+  const serialized = JSON.stringify(payload)
+  const digest = await globalThis.crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(serialized),
+  )
+  const fingerprint = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("")
+  const stored = sessionStorage.getItem(CHECKOUT_IDEMPOTENCY_KEY)
+  if (stored) {
+    try {
+      const parsed = JSON.parse(stored) as { key?: unknown; fingerprint?: unknown }
+      if (parsed.fingerprint === fingerprint && typeof parsed.key === "string") {
+        return { key: parsed.key, fingerprint }
+      }
+    } catch {
+      sessionStorage.removeItem(CHECKOUT_IDEMPOTENCY_KEY)
+    }
+  }
+  const key = globalThis.crypto.randomUUID()
+  sessionStorage.setItem(CHECKOUT_IDEMPOTENCY_KEY, JSON.stringify({ key, fingerprint }))
+  return { key, fingerprint }
 }
 
 export function saveGuestPaymentToken(paymentId: string, token: string): void {
   sessionStorage.setItem(`${GUEST_PAYMENT_TOKEN_PREFIX}${paymentId}`, token)
+}
+
+function rememberGuestPayment(payment: Order): void {
+  if (payment.guest_access_token) {
+    saveGuestPaymentToken(payment.id, payment.guest_access_token)
+  }
+}
+
+function rememberSavedGuestPayment(error: unknown): void {
+  const paymentId = getSavedPaymentIdFromError(error)
+  const token = getGuestPaymentTokenFromError(error)
+  if (paymentId && token) saveGuestPaymentToken(paymentId, token)
 }
 
 function getGuestPaymentConfig(paymentId: string): { headers?: Record<string, string> } {
@@ -174,7 +242,7 @@ export async function checkCustomerOrderPayment(paymentId: string): Promise<Orde
   const { data } = await axiosInstance.post<Order>(
     `/payments/${encodeURIComponent(paymentId)}/check`,
     undefined,
-    { timeout: PAYMENT_REQUEST_TIMEOUT_MS, ...getGuestPaymentConfig(paymentId) },
+    { timeout: PAYMENT_CHECK_TIMEOUT_MS, ...getGuestPaymentConfig(paymentId) },
   )
   return data
 }
@@ -198,10 +266,26 @@ export async function lookupPublicOrderStatus(
 }
 
 export async function retryCustomerOrderPayment(paymentId: string): Promise<Order> {
+  try {
+    const { data } = await axiosInstance.post<Order>(
+      `/payments/${encodeURIComponent(paymentId)}/retry`,
+      undefined,
+      { timeout: CHECKOUT_REQUEST_TIMEOUT_MS, ...getGuestPaymentConfig(paymentId) },
+    )
+    rememberGuestPayment(data)
+    return data
+  } catch (error: unknown) {
+    // The payment can be saved before the provider fails to create its link.
+    rememberSavedGuestPayment(error)
+    throw error
+  }
+}
+
+export async function cancelCustomerOrderPayment(paymentId: string): Promise<Order> {
   const { data } = await axiosInstance.post<Order>(
-    `/payments/${encodeURIComponent(paymentId)}/retry`,
+    `/payments/${encodeURIComponent(paymentId)}/cancel`,
     undefined,
-    { timeout: PAYMENT_REQUEST_TIMEOUT_MS, ...getGuestPaymentConfig(paymentId) },
+    { timeout: PAYMENT_CANCEL_TIMEOUT_MS, ...getGuestPaymentConfig(paymentId) },
   )
   return data
 }
