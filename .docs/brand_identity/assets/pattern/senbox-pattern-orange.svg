@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 288 288" role="img" aria-label="SenBox pattern">
+<defs><symbol id="m" viewBox="0 0 64 64"><path fill="#FFFFFF" d="M32 4C38.8 11.5 40.4 21 32 32 23.6 21 25.2 11.5 32 4Z"/>
+<path fill="#FFFFFF" d="M12 15C23 16 30.5 23 31 32 20.5 32.5 12.5 27 12 15Z"/>
+<path fill="#FFFFFF" d="M52 15C41 16 33.5 23 33 32 43.5 32.5 51.5 27 52 15Z"/>
+<rect x="7" y="32" width="50" height="8" rx="4" fill="#FFFFFF"/>
+<path fill="#FFFFFF" d="M11 41H53L50.4 55.6Q49.9 59 46.4 59H17.6Q14.1 59 13.6 55.6Z"/>
+<path d="M26 47.5Q32 53 38 47.5" fill="none" stroke="#FB4B1F" stroke-width="2.6" stroke-linecap="round"/></symbol>
+<pattern id="p" width="72" height="72" patternUnits="userSpaceOnUse">
+<use href="#m" x="6" y="6" width="24" height="24" opacity="0.22"/>
+<use href="#m" x="42" y="42" width="24" height="24" opacity="0.22" transform="rotate(18 54 54)"/>
+</pattern></defs>
+<rect width="288" height="288" fill="#FB4B1F"/><rect width="288" height="288" fill="url(#p)"/>
+</svg>

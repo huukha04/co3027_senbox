@@ -1,0 +1,2 @@
+class AddressDefaultConflictError(Exception):
+  pass

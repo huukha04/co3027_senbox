@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 70 540 350" fill="none">
+  <defs>
+    <pattern id="petals" width="64" height="64" patternUnits="userSpaceOnUse">
+      <path d="M16 22c-5-4-5-11 0-15 5 4 5 11 0 15Z" fill="#FB4B1F" opacity=".08"/>
+      <path d="M48 54c-4 5-11 5-15 0 4-5 11-5 15 0Z" fill="#FB4B1F" opacity=".08"/>
+    </pattern>
+  </defs>
+
+  <rect x="-90" y="-40" width="740" height="540" fill="#FFECE4"/>
+  <rect x="-90" y="-40" width="740" height="540" fill="url(#petals)"/>
+  <circle cx="280" cy="250" r="185" fill="#FFE1D3"/>
+
+  <!-- ground shadow -->
+  <ellipse cx="290" cy="402" rx="230" ry="14" fill="#263238" opacity=".08"/>
+
+  <!-- lotus petals rising from the box -->
+  <path d="M272 206c-48-4-80-42-86-86 46 4 78 40 86 86Z" fill="#FFB59A"/>
+  <path d="M288 206c48-4 80-42 86-86-46 4-78 40-86 86Z" fill="#FFB59A"/>
+  <path d="M280 208c-38-30-38-86 0-118 38 32 38 88 0 118Z" fill="#FB4B1F"/>
+  <path d="M280 196c-20-22-20-58 0-80 20 22 20 58 0 80Z" fill="#FF8A65"/>
+
+  <!-- box body -->
+  <rect x="172" y="232" width="216" height="160" rx="18" fill="#FB4B1F"/>
+  <rect x="172" y="232" width="216" height="22" fill="#C8451A" opacity=".35"/>
+  <!-- smile -->
+  <path d="M244 296q36 30 72 0" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+  <text x="280" y="362" text-anchor="middle" font-family="'Be Vietnam Pro', Inter, system-ui, sans-serif" font-size="24" font-weight="800" letter-spacing="-.5" fill="#fff">Sen<tspan fill="#263238">Box</tspan></text>
+  <!-- lid -->
+  <rect x="156" y="204" width="248" height="38" rx="12" fill="#263238"/>
+
+  <!-- dog -->
+  <ellipse cx="118" cy="392" rx="50" ry="14" fill="#D9A574"/>
+  <ellipse cx="76" cy="322" rx="17" ry="32" transform="rotate(18 76 322)" fill="#B9845A"/>
+  <ellipse cx="160" cy="322" rx="17" ry="32" transform="rotate(-18 160 322)" fill="#B9845A"/>
+  <circle cx="118" cy="334" r="50" fill="#E8B98A"/>
+  <ellipse cx="118" cy="358" rx="26" ry="19" fill="#F7DFC6"/>
+  <circle cx="100" cy="324" r="5.5" fill="#263238"/>
+  <circle cx="136" cy="324" r="5.5" fill="#263238"/>
+  <circle cx="102" cy="322" r="1.6" fill="#fff"/>
+  <circle cx="138" cy="322" r="1.6" fill="#fff"/>
+  <ellipse cx="118" cy="347" rx="8" ry="6" fill="#263238"/>
+  <path d="M110 360q8 7 16 0" stroke="#263238" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="90" cy="344" rx="7" ry="4" fill="#FB4B1F" opacity=".25"/>
+  <ellipse cx="146" cy="344" rx="7" ry="4" fill="#FB4B1F" opacity=".25"/>
+
+  <!-- cat -->
+  <path d="M488 388c34-4 48-30 34-58" stroke="#37474F" stroke-width="12" stroke-linecap="round"/>
+  <ellipse cx="452" cy="360" rx="42" ry="36" fill="#37474F"/>
+  <path d="M420 292l4-42 26 24Z" fill="#37474F"/>
+  <path d="M484 292l-4-42-26 24Z" fill="#37474F"/>
+  <path d="M427 280l2-18 12 11Z" fill="#FFB59A"/>
+  <path d="M477 280l-2-18-12 11Z" fill="#FFB59A"/>
+  <circle cx="452" cy="300" r="36" fill="#37474F"/>
+  <ellipse cx="438" cy="298" rx="4.5" ry="7" fill="#FFD54F"/>
+  <ellipse cx="466" cy="298" rx="4.5" ry="7" fill="#FFD54F"/>
+  <path d="M447 312h10l-5 5Z" fill="#FFAB91"/>
+  <path d="M446 322q6 4 12 0" stroke="#90A4AE" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M420 312h-18M420 318l-16 4M484 312h18M484 318l16 4" stroke="#90A4AE" stroke-width="2" stroke-linecap="round"/>
+  <ellipse cx="438" cy="392" rx="12" ry="6" fill="#455A64"/>
+  <ellipse cx="466" cy="392" rx="12" ry="6" fill="#455A64"/>
+
+  <!-- floating accents -->
+  <path d="M120 150c-3-6-14-4-12 4 1 5 12 11 12 11s11-6 12-11c2-8-9-10-12-4Z" fill="#FB4B1F" opacity=".7"/>
+  <path d="M440 150c-2-4-9-3-8 3 1 3 8 7 8 7s7-4 8-7c1-6-6-7-8-3Z" fill="#FB4B1F" opacity=".5"/>
+  <path d="M470 205c-4-3-4-9 0-12 4 3 4 9 0 12Z" fill="#2E8B6E" opacity=".6"/>
+  <path d="M86 220c-4-3-4-9 0-12 4 3 4 9 0 12Z" fill="#2E8B6E" opacity=".6"/>
+  <circle cx="400" cy="110" r="5" fill="#FFB59A"/>
+  <circle cx="170" cy="96" r="4" fill="#FFB59A"/>
+</svg>

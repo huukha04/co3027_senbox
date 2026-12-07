@@ -4,8 +4,14 @@ from uuid import uuid4
 import pytest
 
 from app.features.auth.models import User
-from app.features.auth.router import router as auth_router
+from app.features.auth.router import get_session_status, router as auth_router
 from app.features.auth.usecases import AuthUseCases
+from app.features.admins.router import (
+  auth_router as admin_auth_router,
+  management_router as admins_router,
+)
+from app.features.admins.dependencies import get_current_root_admin
+from app.features.addresses.router import router as addresses_router
 from app.router import router
 
 
@@ -62,10 +68,44 @@ def test_login_returns_access_token_for_registered_user() -> None:
   assert usecases.access_tokens.decode(access_token) == user.id
 
 
-def test_auth_router_exposes_only_registration_and_login() -> None:
+def test_auth_routers_expose_login_and_root_admin_creation_routes() -> None:
   assert {route.path for route in auth_router.routes} == {
     "/register",
     "/login",
+    "/session",
   }
+  assert {route.path for route in admin_auth_router.routes} == {"/login"}
+  assert {route.path for route in admins_router.routes} == {""}
+  assert {
+    tuple(sorted(route.methods))
+    for route in admins_router.routes
+  } == {("GET",), ("POST",)}
+  assert any(
+    dependency.call is get_current_root_admin
+    for dependency in admins_router.routes[0].dependant.dependencies
+  )
 
-  assert len(router.routes) == 1
+  assert {route.path for route in addresses_router.routes} == {
+    "",
+    "/{address_id}",
+    "/{address_id}/default",
+  }
+  assert len(router.routes) == 25
+
+
+def test_session_status_reports_authentication_and_user() -> None:
+  user = User(
+    id=uuid4(),
+    email="user@example.com",
+    password_hash="hashed-password",
+    active_at=datetime.now(timezone.utc),
+  )
+
+  authenticated = get_session_status(user)
+  unauthenticated = get_session_status(None)
+
+  assert authenticated.authenticated is True
+  assert authenticated.user is not None
+  assert authenticated.user.id == user.id
+  assert unauthenticated.authenticated is False
+  assert unauthenticated.user is None

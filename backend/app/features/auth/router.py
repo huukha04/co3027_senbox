@@ -10,8 +10,11 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
 from app.features.auth.repositories import AuthRepository
+from app.features.auth.dependencies import get_optional_current_user
+from app.features.auth.models import User
 from app.features.auth.usecases import AuthUseCases
 from app.features.auth.schemas import (
+  AuthSessionResponse,
   LoginRequest,
   RegisterRequest,
   TokenResponse,
@@ -24,6 +27,16 @@ router = APIRouter()
 
 def get_auth_usecases(db: Session = Depends(get_db)) -> AuthUseCases:
   return AuthUseCases(AuthRepository(db))
+
+
+@router.get("/session", response_model=AuthSessionResponse)
+def get_session_status(
+  current_user: User | None = Depends(get_optional_current_user),
+):
+  return AuthSessionResponse(
+    authenticated=current_user is not None,
+    user=current_user,
+  )
 
 
 @router.post(

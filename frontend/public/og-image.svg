@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+<rect width="1200" height="630" fill="#FB4B1F"/>
+<circle cx="1080" cy="90" r="220" fill="#FFFFFF" opacity=".08"/>
+<circle cx="120" cy="600" r="180" fill="#263238" opacity=".08"/>
+<g transform="translate(120 170) scale(2.6)"><g transform="translate(4 4)"><path fill="#FFFFFF" d="M32 4C38.8 11.5 40.4 21 32 32 23.6 21 25.2 11.5 32 4Z"/><path fill="#FFFFFF" d="M12 15C23 16 30.5 23 31 32 20.5 32.5 12.5 27 12 15Z"/><path fill="#FFFFFF" d="M52 15C41 16 33.5 23 33 32 43.5 32.5 51.5 27 52 15Z"/><rect x="7" y="32" width="50" height="8" rx="4" fill="#263238"/><path fill="#263238" d="M11 41H53L50.4 55.6Q49.9 59 46.4 59H17.6Q14.1 59 13.6 55.6Z"/><path d="M26 47.5Q32 53 38 47.5" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/></g><text x="76" y="52" font-family="'Be Vietnam Pro', Inter, 'Segoe UI', sans-serif" font-weight="800" font-size="44" letter-spacing="-1.5" fill="#FFFFFF">SenBox</text></g>
+<text x="124" y="420" font-family="'Be Vietnam Pro', Inter, 'Segoe UI', sans-serif" font-weight="700" font-size="52" fill="#FFFFFF">Chăm sóc tận tâm, giao tận tay.</text>
+<text x="124" y="484" font-family="Inter, 'Segoe UI', sans-serif" font-size="30" fill="#FFF4EE">Hộp thú cưng định kỳ · Cửa hàng · Đặt lịch grooming</text>
+</svg>

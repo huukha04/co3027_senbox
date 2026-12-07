@@ -32,10 +32,20 @@ npm run build
 npm run lint
 ```
 
-Backend cần chạy tại `http://127.0.0.1:8000` để nhận các request API. Lưu ý:
-form đăng ký/đăng nhập hiện vẫn dùng response demo ở giao diện và gửi request API
-ở chế độ nền; để kiểm tra kết quả API thật, xem Swagger tại
-`http://127.0.0.1:8000/docs`.
+Backend cần chạy tại `http://127.0.0.1:8000` để nhận các request API. Đăng ký
+và đăng nhập dùng API backend; sau khi đăng nhập thành công, frontend lưu
+`access_token` và Axios tự thêm header `Authorization: Bearer <access_token>`.
+Request địa chỉ không gửi `user_id`; backend giải mã claim `sub` trong token để
+xác định user hiện tại. Response địa chỉ có thể chứa `user_id`.
+
+Trang admin đăng nhập qua `POST /auth/admin/login` bằng username/password riêng
+trong bảng `admins`. Token admin được lưu riêng và chỉ gửi tới các API admin,
+không dùng chung với token customer. Root admin được khởi tạo từ `APP_ROOT_ADMIN_PASSWORD`;
+root có thể tạo tài khoản nhân viên bằng email qua `POST /admin/admins`; hệ thống
+sinh username và gửi mật khẩu tạm thời qua email (cần cấu hình SMTP). Admin quản
+lý vận đơn tại `/admin/deliveries`.
+
+Xem Swagger tại `http://127.0.0.1:8000/docs` để kiểm tra API.
 
 ## Framework and Technology Stack
 

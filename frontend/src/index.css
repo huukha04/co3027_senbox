@@ -1,13 +1,34 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/inter";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
+@import "@fontsource/be-vietnam-pro/800.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: 'Geist Variable', sans-serif;
+  --font-heading: 'Be Vietnam Pro', 'Inter Variable', system-ui, sans-serif;
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  /* SenBox brand palette: see .docs/brand_identity/README.md */
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-blush: var(--brand-blush);
+  --color-brand-paper: var(--brand-paper);
+  --color-brand-leaf: var(--brand-leaf);
+  /* Supporting UI accents: soft tint backgrounds with a readable ink color */
+  --color-tint-sky: var(--tint-sky);
+  --color-ink-sky: var(--ink-sky);
+  --color-tint-leaf: var(--tint-leaf);
+  --color-ink-leaf: var(--ink-leaf);
+  --color-tint-sun: var(--tint-sun);
+  --color-ink-sun: var(--ink-sun);
+  --color-tint-lilac: var(--tint-lilac);
+  --color-ink-lilac: var(--ink-lilac);
+  --color-tint-rose: var(--tint-rose);
+  --color-ink-rose: var(--ink-rose);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,72 +70,105 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  /* SenBox brand colors (same in light and dark) */
+  --brand: #fb4b1f;        /* Cam Sen: logo, banners, accent borders, large text */
+  --brand-hover: #e64018;
+  --brand-ink: #263238;    /* Than chì: dark brand surfaces */
+  --brand-paper: #fff4ee;  /* Kem giấy: text and marks on Than chì */
+  --brand-blush: #ffece4;  /* Hồng sen: tinted highlight surfaces */
+  --brand-leaf: #2e8b6e;   /* Lá sen: success, allergen-free */
+
+  /* Supporting accents (Trời, Lá, Nắng, Oải hương, Hồng sen) */
+  --tint-sky: #e5f1fb;
+  --ink-sky: #1d5f99;
+  --tint-leaf: #e2f4ec;
+  --ink-leaf: #23775c;
+  --tint-sun: #fff2d3;
+  --ink-sun: #8a5a00;
+  --tint-lilac: #eee8fb;
+  --ink-lilac: #5b3fa0;
+  --tint-rose: #ffece4;
+  --ink-rose: #c8451a;
+
+  --background: #fffaf7;   /* Kem */
+  --foreground: #263238;
+  --card: #ffffff;
+  --card-foreground: #263238;
+  --popover: #ffffff;
+  --popover-foreground: #263238;
+  --primary: #c8451a;      /* Cam đậm: buttons and small orange text (4.9:1 on white) */
+  --primary-foreground: #ffffff;
+  --secondary: #f6eee9;
+  --secondary-foreground: #263238;
+  --muted: #f6efea;
+  --muted-foreground: #5d6b72;
+  --accent: #ffece4;
+  --accent-foreground: #263238;
+  --destructive: #c9361a;
+  --border: #eadfd8;
+  --input: #e0d4cc;
+  --ring: #fb4b1f;
+  --chart-1: #fb4b1f;
+  --chart-2: #2e8b6e;
+  --chart-3: #263238;
+  --chart-4: #f2a541;
+  --chart-5: #8a9ba3;
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: #263238;
+  --sidebar-foreground: #fff4ee;
+  --sidebar-primary: #c8451a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #33434a;
+  --sidebar-accent-foreground: #fff4ee;
+  --sidebar-border: #364249;
+  --sidebar-ring: #fb4b1f;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --brand-blush: #3a2a24;
+  --brand-leaf: #5cc29f;
+  --tint-sky: #1d3347;
+  --ink-sky: #8cc4f2;
+  --tint-leaf: #1c3a30;
+  --ink-leaf: #7fd3b1;
+  --tint-sun: #3d3218;
+  --ink-sun: #f2c867;
+  --tint-lilac: #2f2747;
+  --ink-lilac: #c3b0f2;
+  --tint-rose: #3a2a24;
+  --ink-rose: #ff9a76;
+
+  --background: #1a2125;   /* Than đêm */
+  --foreground: #f4ece6;
+  --card: #222c31;
+  --card-foreground: #f4ece6;
+  --popover: #222c31;
+  --popover-foreground: #f4ece6;
+  --primary: #ff7a50;      /* lighter orange keeps contrast on dark surfaces */
+  --primary-foreground: #1a2125;
+  --secondary: #2b373d;
+  --secondary-foreground: #f4ece6;
+  --muted: #27323a;
+  --muted-foreground: #9fb0b8;
+  --accent: #3a2a24;
+  --accent-foreground: #fff4ee;
+  --destructive: #ff6b57;
+  --border: #364249;
+  --input: #3d4a51;
+  --ring: #ff7a50;
+  --chart-1: #ff7a50;
+  --chart-2: #5cc29f;
+  --chart-3: #9fb0b8;
+  --chart-4: #f2b766;
+  --chart-5: #c7a4ff;
+  --sidebar: #1f292e;
+  --sidebar-foreground: #f4ece6;
+  --sidebar-primary: #ff7a50;
+  --sidebar-primary-foreground: #1a2125;
+  --sidebar-accent: #2b373d;
+  --sidebar-accent-foreground: #f4ece6;
+  --sidebar-border: #364249;
+  --sidebar-ring: #ff7a50;
 }
 
 @layer base {
@@ -127,4 +181,60 @@ body {
 html {
   @apply font-sans;
   }
+h1, h2, h3 {
+  font-family: var(--font-heading);
+  letter-spacing: -0.02em;
+  }
+}
+
+button,
+[role="button"],
+a[data-slot="button"] {
+  border-radius: var(--radius-lg, 0.625rem) !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+textarea,
+select,
+[role="combobox"],
+[data-slot="select-trigger"] {
+  border-radius: var(--radius-lg, 0.625rem) !important;
+}
+
+/* Keep joined controls (e.g. search input + button) square where they meet. */
+.rounded-r-none {
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+.rounded-l-none {
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+}
+
+/* Native form controls follow the brand theme (selects still used in admin forms). */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--primary);
+}
+
+select:not([multiple]) {
+  appearance: none;
+  background-color: var(--card);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235d6b72' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.6rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+  border: 1px solid var(--input);
+  color: var(--foreground);
+  padding-right: 2rem;
+}
+
+select:not([multiple]):focus-visible {
+  border-color: var(--ring);
+  outline: 3px solid color-mix(in oklab, var(--ring) 35%, transparent);
+}
+
+.dark select:not([multiple]) {
+  background-color: color-mix(in oklab, var(--input) 30%, transparent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239fb0b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }

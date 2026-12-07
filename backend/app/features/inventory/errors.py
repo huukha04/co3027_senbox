@@ -1,0 +1,2 @@
+class InventoryAdjustmentError(ValueError):
+  pass

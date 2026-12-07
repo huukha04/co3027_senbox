@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SenBox – Bộ nhận diện thương hiệu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fffaf7;--fg:#263238;--mut:#5d6b72;--card:#fff;--line:#eadfd8;--or:#fb4b1f;--or2:#c8451a;--blush:#ffece4;--leaf:#2e8b6e;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.65 Inter,system-ui,sans-serif}
+h1,h2,h3,.wm{font-family:"Be Vietnam Pro",Inter,system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:0 20px 80px}
+nav.toc{position:sticky;top:0;z-index:5;background:rgba(255,250,247,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav.toc div{max-width:1080px;margin:0 auto;padding:10px 20px;display:flex;gap:18px;overflow-x:auto;font:600 13px Inter;white-space:nowrap}
+nav.toc a{color:var(--mut);text-decoration:none}nav.toc a:hover{color:var(--or2)}
+section{padding:64px 0 8px;scroll-margin-top:40px}
+.num{font:600 12px Inter;letter-spacing:.08em;text-transform:uppercase;color:var(--or2)}
+h2{font-size:clamp(26px,4vw,34px);line-height:1.2;margin:4px 0 12px;letter-spacing:-.02em}
+h3{font-size:18px;margin:28px 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.mut{color:var(--mut)}
+.wm{font-weight:800;letter-spacing:-.035em;line-height:1;color:var(--w,#263238)}
+.wm b{color:var(--s,#fb4b1f);font-weight:800}
+.mk{display:block}
+.lg{display:inline-flex;align-items:center;gap:.28em}
+.lg .mk{width:1.35em;height:1.35em}
+.stack{flex-direction:column;gap:.15em;text-align:center}
+.stack .mk{width:2em;height:2em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+.g2{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:18px}
+.g3{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));margin-top:18px}
+/* hero */
+.hero{padding:72px 0 32px;display:grid;gap:36px;grid-template-columns:1.1fr .9fr;align-items:center}
+.hero .lg{font-size:clamp(48px,9vw,88px)}
+.hero .tag{font:700 clamp(22px,3.4vw,32px)/1.25 "Be Vietnam Pro",sans-serif;margin:18px 0 4px;letter-spacing:-.02em}
+.hero .tag2{font:600 18px/1.4 "Be Vietnam Pro",sans-serif;color:var(--mut);margin:0 0 14px}
+.big{aspect-ratio:1;border-radius:36px;background:var(--or);display:grid;place-items:center;--p:#fff;--b:#263238;--f:#fff;max-width:360px;justify-self:end;width:100%}
+.big .mk{width:62%;height:62%}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.big{justify-self:start;max-width:240px}}
+/* platform */
+.mv strong{display:block;font:700 13px Inter;letter-spacing:.06em;text-transform:uppercase;color:var(--or2);margin-bottom:6px}
+.mv p{font:600 18px/1.5 "Be Vietnam Pro";margin:0}
+.vals{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));margin-top:18px}
+.vals div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.vals b{display:block;font:800 19px "Be Vietnam Pro";margin:8px 0 4px}
+.vals span{font-size:14px;color:var(--mut)}
+.vals i{display:block;width:26px;height:14px;background:var(--or);border-radius:100% 0 100% 0;transform:rotate(-12deg)}
+.sl{display:grid;gap:14px;margin-top:18px}
+.sl div{display:grid;grid-template-columns:120px 1fr 120px;gap:12px;align-items:center;font-size:14px}
+.sl div span:last-child{text-align:right}
+.sl u{position:relative;height:6px;border-radius:3px;background:var(--line);text-decoration:none}
+.sl u::after{content:"";position:absolute;top:50%;left:var(--x);width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--or);box-shadow:0 0 0 4px var(--blush)}
+/* tiles */
+.tile{border-radius:16px;min-height:180px;display:grid;place-items:center;padding:24px;border:1px solid var(--line);background:#fff}
+.tile.dk{background:#263238;border-color:#263238;--b:#fff4ee;--f:#263238;--w:#fff4ee}
+.tile.or{background:#fb4b1f;border-color:#fb4b1f;--p:#fff;--b:#263238;--f:#fff;--w:#fff;--s:#fff}
+.tile.mono{--p:#263238;--b:#263238;--f:#fff;--w:#263238;--s:#263238}
+.tile.bl{background:#ffece4;border-color:#ffece4}
+.cap{font-size:14px;color:var(--mut);margin:8px 2px 0}
+.cell{display:flex;flex-direction:column}.cell .tile{flex:1}
+.cs{position:relative;padding:40px;border:1.5px dashed var(--or);border-radius:8px;display:inline-block;background:#fff}
+.cs i{position:absolute;font:600 11px Inter;color:var(--or2);font-style:normal}
+.dont{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));margin-top:14px}
+.dont div{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.dont .t{height:120px;display:grid;place-items:center;position:relative}
+.dont .t::after{content:"✕";position:absolute;top:8px;right:10px;width:22px;height:22px;border-radius:50%;background:#c9361a;color:#fff;font:700 12px/22px Inter;text-align:center}
+.dont p{font-size:13px;margin:0;padding:10px 12px;border-top:1px solid var(--line)}
+/* colors */
+.sw{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));margin-top:18px}
+.sw div{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+.sw u{display:block;height:104px;text-decoration:none}
+.sw.lgx u{height:150px}
+.sw span{display:block;padding:12px 14px;font-size:13px;line-height:1.6}
+.sw strong{font:700 15px "Be Vietnam Pro"}
+.sw code{font:500 12px ui-monospace,monospace;color:var(--mut)}
+.ratio{display:flex;height:44px;border-radius:12px;overflow:hidden;margin-top:18px;border:1px solid var(--line);font:600 12px/44px Inter;text-align:center}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 12px Inter;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+.scroll{overflow-x:auto}
+/* type */
+.ty .a{font:800 46px/1.1 "Be Vietnam Pro";letter-spacing:-.03em;margin:8px 0}
+.ty .b{font:500 28px/1.25 Inter;margin:8px 0}
+.alpha{font-size:15px;color:var(--mut);margin-top:10px;word-break:break-word}
+.scale td:first-child{white-space:nowrap;color:var(--mut);font-size:13px}
+/* voice */
+.v div{border-radius:16px;padding:20px;background:var(--card);border:1px solid var(--line)}
+.v .y{border-left:5px solid var(--leaf)}.v .n{border-left:5px solid #c9361a}
+q{font:600 18px/1.4 "Be Vietnam Pro";display:block;margin:8px 0 4px;quotes:"“" "”"}
+/* icons + pattern */
+.ic{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.icg{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px;margin-top:18px}
+.icg div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 8px;text-align:center;font-size:13px}
+.icg .ic{display:block;margin:0 auto 8px}
+.pat{border-radius:16px;height:200px;background:#fb4b1f;overflow:hidden}
+.pat svg{width:100%;height:100%;display:block}
+.shapes{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;margin-top:18px}
+.shapes div{text-align:center;font-size:12px;color:var(--mut)}
+.shapes i{display:block;background:var(--blush);border:1.5px solid var(--or);margin:0 auto 8px}
+/* imagery */
+.img{border-radius:16px;aspect-ratio:4/3;position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:14px;color:#fff;font:600 13px Inter}
+.img span{position:relative;background:rgba(38,50,56,.75);padding:4px 10px;border-radius:999px}
+.grade{display:grid;grid-template-columns:1fr 1fr;border-radius:16px;overflow:hidden;margin-top:18px;border:1px solid var(--line)}
+.grade div{height:150px;display:grid;place-items:end start;padding:12px;font:600 13px Inter;color:#fff}
+.do-dont{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:18px}
+.do-dont ul{margin:8px 0 0;padding-left:18px;font-size:14px}
+/* applications */
+.ap{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:18px;align-items:end}
+.icon{width:120px;height:120px;border-radius:28px;background:var(--or);display:grid;place-items:center;--p:#fff;--b:#263238;--f:#fff}
+.icon .mk{width:68%;height:68%}
+.av{width:120px;height:120px;border-radius:50%;background:#263238;display:grid;place-items:center;--b:#fff4ee;--f:#263238}
+.av .mk{width:64%;height:64%}
+.btn{display:inline-block;background:var(--or2);color:#fff;font:600 14px Inter;padding:11px 20px;border-radius:10px}
+.btn2{display:inline-block;border:1.5px solid var(--or2);color:var(--or2);font:600 14px Inter;padding:9.5px 18px;border-radius:10px;margin-left:8px}
+.lbl{background:#fff;color:#263238;border-radius:12px;padding:18px;border:1px solid var(--line);font-size:13px;line-height:1.5}
+.lbl .wm{font-size:24px}
+.lbl hr{border:0;border-top:1px dashed #cfd6d9;margin:10px 0}
+.bars{height:34px;margin-top:8px;background:repeating-linear-gradient(90deg,#263238 0 2px,#fff 2px 4px,#263238 4px 5px,#fff 5px 8px)}
+.thx{background:#ffece4;color:#263238;border-radius:12px;padding:26px;aspect-ratio:1.6;display:flex;flex-direction:column;justify-content:space-between}
+.thx strong{font:800 22px/1.2 "Be Vietnam Pro";letter-spacing:-.02em}
+.bc{border-radius:12px;aspect-ratio:1.67;padding:20px;display:flex;flex-direction:column;justify-content:space-between;font-size:13px;line-height:1.5}
+.bc.f{background:#263238;align-items:center;justify-content:center;--b:#fff4ee;--f:#263238;--w:#fff4ee}
+.bc.f .wm{font-size:30px}
+.bc.k{background:#fff;color:#263238;border:1px solid var(--line)}
+.post{aspect-ratio:1;background:#fb4b1f;color:#fff;border-radius:12px;padding:26px;display:flex;flex-direction:column;justify-content:space-between;--p:#fff;--b:#263238;--f:#fff}
+.post strong{font:800 clamp(24px,4.6vw,32px)/1.15 "Be Vietnam Pro";letter-spacing:-.03em}
+.post .mk{width:48px;height:48px}
+.mail{background:#fff;color:#263238;border-radius:12px;overflow:hidden;border:1px solid var(--line);font-size:14px}
+.mail .h{background:#263238;padding:14px 18px;--b:#fff4ee;--f:#263238;--w:#fff4ee}
+.mail .h .wm{font-size:20px}
+.mail .c{padding:18px}.mail h3{font-size:18px;margin:0 0 6px}
+.steps{display:flex;gap:4px;margin:14px 0}
+.steps i{flex:1;height:6px;border-radius:3px;background:#eadfd8}.steps i.on{background:#fb4b1f}
+footer{margin-top:72px;padding-top:24px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="m" viewBox="0 0 64 64">
+<path fill="var(--p,#fb4b1f)" d="M32 4C38.8 11.5 40.4 21 32 32 23.6 21 25.2 11.5 32 4Z"/>
+<path fill="var(--p,#fb4b1f)" d="M12 15C23 16 30.5 23 31 32 20.5 32.5 12.5 27 12 15Z"/>
+<path fill="var(--p,#fb4b1f)" d="M52 15C41 16 33.5 23 33 32 43.5 32.5 51.5 27 52 15Z"/>
+<rect x="7" y="32" width="50" height="8" rx="4" fill="var(--b,#263238)"/>
+<path fill="var(--b,#263238)" d="M11 41H53L50.4 55.6Q49.9 59 46.4 59H17.6Q14.1 59 13.6 55.6Z"/>
+<path d="M26 47.5Q32 53 38 47.5" fill="none" stroke="var(--f,#fff)" stroke-width="2.6" stroke-linecap="round"/>
+</symbol>
+</svg>
+
+<nav class="toc" aria-label="Mục lục"><div>
+<a href="#nen-tang">1. Nền tảng</a><a href="#logo">2. Logo</a><a href="#mau">3. Màu sắc</a><a href="#chu">4. Font chữ</a><a href="#hoa-tiet">5. Họa tiết & icon</a><a href="#hinh-anh">6. Hình ảnh</a><a href="#ung-dung">7. Ứng dụng</a>
+</div></nav>
+
+<main>
+<div class="hero">
+  <div>
+    <span class="lg wm"><svg class="mk" role="img" aria-label="Biểu tượng SenBox"><use href="#m"/></svg><span><b>Sen</b>Box</span></span>
+    <p class="tag">Caring, delivered.</p>
+    <p class="tag2">Chăm sóc tận tâm, giao tận tay.</p>
+    <p class="mut">Bộ nhận diện cho SenBox: hộp chăm sóc thú cưng theo chu kỳ, cửa hàng sản phẩm chính hãng và dịch vụ grooming tại Việt Nam.</p>
+  </div>
+  <div class="big"><svg class="mk" role="img" aria-label="Biểu tượng SenBox trên nền cam"><use href="#m"/></svg></div>
+</div>
+
+<!-- 1 -->
+<section id="nen-tang">
+<span class="num">01 · Nền tảng thương hiệu</span>
+<h2>Một người bạn am hiểu thú cưng</h2>
+<p>“Sen” là hoa sen, loài hoa quen thuộc với người Việt, gắn với sự sạch sẽ và bền bỉ; trong cộng đồng nuôi mèo, “sen” còn là cách người nuôi gọi vui chính mình. “Box” là chiếc hộp chăm sóc giao đến tay khách đều đặn mỗi kỳ.</p>
+<div class="g2 mv">
+  <div class="card"><strong>Sứ mệnh</strong><p>Giúp người nuôi thú cưng tại Việt Nam chăm sóc bé đúng cách mà không tốn công: sản phẩm chính hãng chọn theo nhu cầu từng bé, giao đều đặn, cùng dịch vụ grooming đặt lịch rõ ràng.</p></div>
+  <div class="card"><strong>Tầm nhìn</strong><p>Trở thành người bạn đồng hành chăm sóc thú cưng được tin chọn hàng đầu tại các thành phố lớn của Việt Nam.</p></div>
+</div>
+<h3>Giá trị cốt lõi</h3>
+<div class="vals">
+  <div><i></i><b>Tận tâm</b><span>Thú cưng và người nuôi đứng trước doanh số.</span></div>
+  <div><i></i><b>Minh bạch</b><span>Nói thẳng giá, thời gian, thành phần.</span></div>
+  <div><i></i><b>Chính hãng</b><span>Chỉ bán sản phẩm có nguồn gốc rõ ràng.</span></div>
+  <div><i></i><b>Cá nhân hóa</b><span>Mỗi bé một nhu cầu, một chiếc hộp.</span></div>
+  <div><i></i><b>Đều đặn</b><span>Đúng hẹn mỗi kỳ, tạm dừng khi cần.</span></div>
+</div>
+<h3>Tính cách</h3>
+<div class="sl card">
+  <div><span>Trẻ trung</span><u style="--x:25%"></u><span>Sang trọng</span></div>
+  <div><span>Thân thiện</span><u style="--x:38%"></u><span>Chuyên nghiệp</span></div>
+  <div><span>Vui nhộn</span><u style="--x:45%"></u><span>Nghiêm túc</span></div>
+  <div><span>Bình dân</span><u style="--x:35%"></u><span>Cao cấp</span></div>
+</div>
+<h3>Giọng văn</h3>
+<p class="mut">Câu ngắn, động từ cụ thể, xưng “SenBox” hoặc “chúng mình”, gọi khách là “bạn”, gọi thú cưng bằng tên hoặc “bé”. Vui vừa phải, nhưng nghiêm túc khi nói về sức khỏe và thanh toán.</p>
+<div class="g2 v">
+  <div class="y"><strong>Nên</strong><q>Hộp tháng này đã sẵn sàng cho Mochi.</q><span class="mut">Gọi tên thú cưng, nói điều đang xảy ra.</span><q>Khung 10:00 đã kín. Bạn chọn 12:00 hoặc 14:00 nhé.</q><span class="mut">Đưa ra lựa chọn tiếp theo.</span></div>
+  <div class="n"><strong>Tránh</strong><q>Siêu ưu đãi, không mua là tiếc!!!</q><span class="mut">Gây áp lực, giống quảng cáo đại trà.</span><q>Hệ thống đã xử lý yêu cầu của quý khách.</q><span class="mut">Lạnh và hành chính.</span></div>
+</div>
+</section>
+
+<!-- 2 -->
+<section id="logo">
+<span class="num">02 · Logo</span>
+<h2>Đóa sen nở từ chiếc hộp mỉm cười</h2>
+<p>Ba cánh sen vừa là hoa, vừa là nắp hộp đang mở. Chữ “Sen” màu Cam Sen, “Box” màu Than chì, font Be Vietnam Pro ExtraBold. Dùng bản ngang cho header website, bản xếp dọc cho bao bì và mạng xã hội.</p>
+<div class="g3">
+  <div class="cell"><div class="tile"><span class="lg wm" style="font-size:44px"><svg class="mk"><use href="#m"/></svg><span><b>Sen</b>Box</span></span></div><p class="cap">Bản ngang, mặc định</p></div>
+  <div class="cell"><div class="tile"><span class="lg stack wm" style="font-size:38px"><svg class="mk"><use href="#m"/></svg><span><b>Sen</b>Box</span></span></div><p class="cap">Bản xếp dọc</p></div>
+  <div class="cell"><div class="tile bl"><svg class="mk" style="width:96px;height:96px"><use href="#m"/></svg></div><p class="cap">Biểu tượng, cho favicon và chỗ hẹp</p></div>
+  <div class="cell"><div class="tile dk"><span class="lg wm" style="font-size:44px"><svg class="mk"><use href="#m"/></svg><span><b>Sen</b>Box</span></span></div><p class="cap">Trên nền than chì (footer, sidebar)</p></div>
+  <div class="cell"><div class="tile or"><span class="lg wm" style="font-size:44px"><svg class="mk"><use href="#m"/></svg><span><b>Sen</b>Box</span></span></div><p class="cap">Trên nền cam, đảo sang trắng</p></div>
+  <div class="cell"><div class="tile mono"><span class="lg wm" style="font-size:44px"><svg class="mk"><use href="#m"/></svg><span><b>Sen</b>Box</span></span></div><p class="cap">Đơn sắc, cho in đen trắng và con dấu</p></div>
+</div>
+
+<h3>Vùng an toàn và kích thước tối thiểu</h3>
+<p>Chừa quanh logo một khoảng bằng ¼ chiều cao biểu tượng (bằng chiều rộng một cánh sen bên). Biểu tượng nhỏ nhất 16 px / 6 mm; logo ngang nhỏ nhất 96 px / 25 mm; logo dọc nhỏ nhất 64 px / 18 mm.</p>
+<div class="scroll"><div class="cs"><i style="top:12px;left:50%;transform:translateX(-50%)">¼ x</i><i style="left:10px;top:50%;transform:translateY(-50%)">¼ x</i><span class="lg wm" style="font-size:40px"><svg class="mk"><use href="#m"/></svg><span><b>Sen</b>Box</span></span></div></div>
+
+<h3>Cách dùng sai</h3>
+<div class="dont">
+  <div><div class="t"><span class="lg wm" style="font-size:30px;transform:scaleX(1.5)"><svg class="mk"><use href="#m"/></svg><span><b>Sen</b>Box</span></span></div><p>Kéo giãn hoặc bóp méo</p></div>
+  <div><div class="t"><span class="lg wm" style="font-size:30px;transform:rotate(-14deg)"><svg class="mk"><use href="#m"/></svg><span><b>Sen</b>Box</span></span></div><p>Xoay logo</p></div>
+  <div><div class="t"><span class="lg wm" style="font-size:30px;--s:#7b4dff"><svg class="mk" style="--p:#7b4dff"><use href="#m"/></svg><span><b>Sen</b>Box</span></span></div><p>Đổi sang màu ngoài bảng màu</p></div>
+  <div><div class="t" style="background:#fb4b1f"><span class="lg wm" style="font-size:30px"><svg class="mk"><use href="#m"/></svg><span><b>Sen</b>Box</span></span></div><p>Logo cam trên nền cam</p></div>
+  <div><div class="t"><span class="lg wm" style="font-size:30px;text-transform:uppercase"><svg class="mk"><use href="#m"/></svg><span><b>Sen</b>Box</span></span></div><p>Viết hoa toàn bộ</p></div>
+  <div><div class="t"><span class="lg wm" style="font-size:30px;filter:drop-shadow(4px 4px 3px rgba(0,0,0,.45))"><svg class="mk"><use href="#m"/></svg><span><b>Sen</b>Box</span></span></div><p>Thêm bóng đổ, viền, hiệu ứng</p></div>
+</div>
+</section>
+
+<!-- 3 -->
+<section id="mau">
+<span class="num">03 · Màu sắc</span>
+<h2>Cam Sen và Than chì</h2>
+<p>Cam Sen là màu nhận diện trong thiết kế Figma của dự án. Than chì giữ vai trò chữ chính và nền tối. Mã CMYK là giá trị đề xuất cho in offset, Pantone là màu gần nhất: cần duyệt bản in thử trước khi in số lượng lớn.</p>
+<h3>Màu chính</h3>
+<div class="sw lgx">
+  <div><u style="background:#fb4b1f"></u><span><strong>Cam Sen</strong><br><code>HEX #FB4B1F · RGB 251 75 31<br>CMYK 0 80 95 0 · Pantone 172 C</code><br>Logo, banner, huy hiệu, chữ lớn</span></div>
+  <div><u style="background:#263238"></u><span><strong>Than chì</strong><br><code>HEX #263238 · RGB 38 50 56<br>CMYK 75 60 55 60 · Pantone 7546 C</code><br>Chữ chính, footer, nền tối</span></div>
+</div>
+<h3>Màu phụ</h3>
+<div class="sw">
+  <div><u style="background:#c8451a"></u><span><strong>Cam đậm</strong><br><code>#C8451A · 200 69 26<br>0 72 95 18 · 7580 C</code><br>Nút, liên kết, chữ cam cỡ nhỏ</span></div>
+  <div><u style="background:#2e8b6e"></u><span><strong>Lá sen</strong><br><code>#2E8B6E · 46 139 110<br>75 15 60 15 · 7724 C</code><br>Thành công, không chứa dị ứng</span></div>
+  <div><u style="background:#5d6b72"></u><span><strong>Xám đá</strong><br><code>#5D6B72 · 93 107 114<br>20 6 0 55 · 431 C</code><br>Chữ phụ, chú thích</span></div>
+</div>
+<h3>Màu nền</h3>
+<div class="sw">
+  <div><u style="background:#fffaf7"></u><span><strong>Kem</strong><br><code>#FFFAF7 · 255 250 247<br>0 2 3 0 · giấy kem</code><br>Nền trang</span></div>
+  <div><u style="background:#ffece4"></u><span><strong>Hồng sen</strong><br><code>#FFECE4 · 255 236 228<br>0 8 10 0 · 172 C tint 15%</code><br>Nền nhấn, thẻ được chọn</span></div>
+  <div><u style="background:#fff4ee"></u><span><strong>Kem giấy</strong><br><code>#FFF4EE · 255 244 238<br>0 4 6 0 · 172 C tint 8%</code><br>Chữ trên nền than chì</span></div>
+  <div><u style="background:#eadfd8"></u><span><strong>Viền</strong><br><code>#EADFD8 · 234 223 216<br>0 5 8 8</code><br>Đường kẻ, viền thẻ</span></div>
+  <div><u style="background:#1a2125"></u><span><strong>Than đêm</strong><br><code>#1A2125 · 26 33 37<br>80 65 60 80</code><br>Nền chế độ tối</span></div>
+</div>
+<h3>Tỉ lệ sử dụng</h3>
+<div class="ratio"><span style="flex:60;background:#fffaf7">Kem / trắng 60%</span><span style="flex:25;background:#263238;color:#fff">Than chì 25%</span><span style="flex:10;background:#fb4b1f;color:#fff">10%</span><span style="flex:5;background:#2e8b6e"></span></div>
+<p class="mut" style="margin-top:14px">Độ tương phản: chữ trắng trên Cam Sen chỉ đạt 3,4:1, chỉ dùng cho chữ từ 18 px đậm. Nút và chữ nhỏ dùng Cam đậm (4,9:1). Than chì trên Kem đạt 13:1.</p>
+<p><span class="btn">Tạo Pet Box</span><span class="btn2">Xem gói</span></p>
+</section>
+
+<!-- 4 -->
+<section id="chu">
+<span class="num">04 · Font chữ</span>
+<h2>Be Vietnam Pro và Inter</h2>
+<p>Hai họ chữ hỗ trợ đầy đủ dấu tiếng Việt. Trong frontend, font được đóng gói qua Fontsource, không tải từ CDN.</p>
+<div class="g2 ty">
+  <div class="card"><span class="mut">Tiêu đề và logo · Be Vietnam Pro 700–800</span><p class="a">Chăm sóc tận tay</p><p class="alpha" style="font-family:'Be Vietnam Pro';font-weight:700">Aa Ăă Ââ Đđ Êê Ôô Ơơ Ưư · 0123456789</p></div>
+  <div class="card"><span class="mut">Nội dung và giao diện · Inter 400–600</span><p class="b">Hộp quà cho bé cưng, giao mỗi tháng.</p><p class="alpha">Aa Ăă Ââ Đđ Êê Ôô Ơơ Ưư · 150.000 ₫ · SB-10281</p></div>
+</div>
+<h3>Thang cỡ chữ (web)</h3>
+<div class="scroll card" style="margin-top:14px;padding:6px 16px">
+<table class="scale">
+<thead><tr><th>Cấp</th><th>Mẫu</th><th>Desktop</th><th>Mobile</th></tr></thead>
+<tbody>
+<tr><td>Display · 800</td><td style="font:800 48px/56px 'Be Vietnam Pro';letter-spacing:-.02em">Caring, delivered.</td><td>48/56</td><td>36/44</td></tr>
+<tr><td>H1 · 800</td><td style="font:800 36px/44px 'Be Vietnam Pro';letter-spacing:-.02em">Khỏe vui mỗi ngày</td><td>36/44</td><td>30/38</td></tr>
+<tr><td>H2 · 700</td><td style="font:700 28px/36px 'Be Vietnam Pro';letter-spacing:-.02em">Mua sắm theo nhu cầu</td><td>28/36</td><td>24/32</td></tr>
+<tr><td>H3 · 700</td><td style="font:700 22px/30px 'Be Vietnam Pro'">Hộp cá nhân hóa</td><td>22/30</td><td>20/28</td></tr>
+<tr><td>H4 · 700</td><td style="font:700 18px/26px 'Be Vietnam Pro'">Tắm và sấy chó</td><td>18/26</td><td>18/26</td></tr>
+<tr><td>Body L · 400</td><td style="font:400 18px/28px Inter">Chia sẻ về bé để tạo hộp phù hợp.</td><td>18/28</td><td>16/26</td></tr>
+<tr><td>Body · 400</td><td style="font:400 16px/24px Inter">Chọn dịch vụ và khung giờ còn trống.</td><td>16/24</td><td>16/24</td></tr>
+<tr><td>Body S · 400</td><td style="font:400 14px/20px Inter">Dự kiến giao trong 2 ngày.</td><td>14/20</td><td>14/20</td></tr>
+<tr><td>Nút · 600</td><td style="font:600 14px/20px Inter">Thêm vào giỏ</td><td>14/20</td><td>14/20</td></tr>
+<tr><td>Chú thích · 500</td><td style="font:500 12px/16px Inter;color:#5d6b72">Ảnh: nguồn nhà cung cấp</td><td>12/16</td><td>12/16</td></tr>
+<tr><td>Overline · 600</td><td style="font:600 12px/16px Inter;letter-spacing:.04em;text-transform:uppercase;color:#c8451a">Chính hãng 100%</td><td>12/16</td><td>12/16</td></tr>
+</tbody></table></div>
+<p class="mut" style="margin-top:12px">In ấn: nội dung 8–10 pt, tối thiểu 6 pt. Trên màn hình, 11 px chỉ dùng cho chú thích pháp lý.</p>
+</section>
+
+<!-- 5 -->
+<section id="hoa-tiet">
+<span class="num">05 · Họa tiết, hình khối và icon</span>
+<h2>Cánh sen và góc bo mềm</h2>
+<p>Họa tiết là biểu tượng thu nhỏ lặp lại, xen kẽ góc 0° và 18°. Chỉ dùng một tông: trắng mờ trên cam, hoặc cam nhạt trên hồng sen. Không đặt họa tiết sau chữ nội dung.</p>
+<div class="g2">
+<div class="pat"><svg aria-hidden="true" style="--p:#fff;--b:#fff;--f:#fb4b1f"><defs><pattern id="pt" width="72" height="72" patternUnits="userSpaceOnUse"><use href="#m" x="6" y="6" width="24" height="24" opacity=".22"/><use href="#m" x="42" y="42" width="24" height="24" opacity=".22" transform="rotate(18 54 54)"/></pattern></defs><rect width="100%" height="100%" fill="url(#pt)"/></svg></div>
+<div class="pat" style="background:#ffece4"><svg aria-hidden="true" style="--p:#fb4b1f;--b:#fb4b1f;--f:#ffece4"><defs><pattern id="pt2" width="72" height="72" patternUnits="userSpaceOnUse"><use href="#m" x="6" y="6" width="24" height="24" opacity=".18"/><use href="#m" x="42" y="42" width="24" height="24" opacity=".18" transform="rotate(18 54 54)"/></pattern></defs><rect width="100%" height="100%" fill="url(#pt2)"/></svg></div>
+</div>
+<h3>Hình khối</h3>
+<div class="shapes">
+  <div><i style="width:84px;height:40px;border-radius:10px"></i>Nút, ô nhập · 10 px</div>
+  <div><i style="width:96px;height:72px;border-radius:16px"></i>Thẻ · 12–16 px</div>
+  <div><i style="width:72px;height:72px;border-radius:22%"></i>App icon · 22%</div>
+  <div><i style="width:72px;height:72px;border-radius:50%"></i>Ảnh đại diện</div>
+  <div><i style="width:56px;height:28px;border-radius:100% 0 100% 0;transform:rotate(-12deg)"></i>Cánh sen trang trí</div>
+</div>
+<h3>Bộ icon</h3>
+<p class="mut">Lưới 24 px, nét 1.8 px, đầu nét tròn, không tô đặc. Màu Than chì, hoặc Cam đậm khi cần nhấn. Trong code dùng <code>lucide-react</code> cùng phong cách nét.</p>
+<div class="icg">
+<div><svg class="ic" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>Pet Box</div>
+<div><svg class="ic" viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h10L20 7H6.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>Giỏ hàng</div>
+<div><svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="11" r="1.8"/><circle cx="10" cy="7" r="1.8"/><circle cx="14" cy="7" r="1.8"/><circle cx="18" cy="11" r="1.8"/><path d="M12 12c-3 0-5 3-5 5.2 0 1.6 1.4 2.3 2.8 2 .9-.2 1.5-.4 2.2-.4s1.3.2 2.2.4c1.4.3 2.8-.4 2.8-2C17 15 15 12 12 12z"/></svg>Hồ sơ thú cưng</div>
+<div><svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 8l12 10M8 16L20 6"/></svg>Grooming</div>
+<div><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="6" width="11" height="10" rx="1"/><path d="M13 9h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>Giao hàng</div>
+<div><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Đặt lịch</div>
+<div><svg class="ic" viewBox="0 0 24 24"><path d="M12 20s-8-4.7-8-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.8C20 15.3 12 20 12 20z"/></svg>Yêu thích</div>
+<div style="color:#c8451a"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>Chính hãng</div>
+</div>
+</section>
+
+<!-- 6 -->
+<section id="hinh-anh">
+<span class="num">06 · Phong cách hình ảnh</span>
+<h2>Ấm, thật, ngang tầm mắt thú cưng</h2>
+<p>Ảnh chụp thú cưng thật trong không gian sống thật của người Việt, đang làm một việc cụ thể: mở hộp, ăn, được chải lông. Sáng tự nhiên, mềm, ấm; chừa khoảng trống một bên để đặt chữ.</p>
+<div class="g3">
+  <div><div class="img" style="background:linear-gradient(135deg,#f6c9a8,#e88a5c 60%,#8d5a3b)"><span>Unboxing · flat lay trên nền kem</span></div><p class="cap">Ảnh sản phẩm: góc 45° hoặc từ trên xuống, logo luôn thấy được</p></div>
+  <div><div class="img" style="background:linear-gradient(160deg,#fde3cf,#d9a574 55%,#5d4636)"><span>Lifestyle · ánh sáng cửa sổ</span></div><p class="cap">Ảnh đời sống: máy ngang tầm mắt bé, nền nhà thật</p></div>
+  <div><div class="img" style="background:#ffece4;display:block;padding:0"><img src="assets/illustration/hero-senbox.svg" alt="Minh họa chó và mèo bên hộp SenBox" style="width:100%;height:100%;object-fit:cover;display:block"></div><p class="cap">Minh họa: phẳng, khối tròn, luôn có hộp hoặc cánh sen</p></div>
+</div>
+<h3>Chỉnh màu</h3>
+<div class="grade">
+  <div style="background:linear-gradient(135deg,#9fb3c8,#6e7f8f 60%,#3b4652)">Trước: lạnh, phẳng</div>
+  <div style="background:linear-gradient(135deg,#f3cfb3,#d58f68 60%,#4d4a4c)">Sau: ấm +200 K, cam nhẹ ở vùng sáng, vùng tối trung tính</div>
+</div>
+<div class="do-dont">
+  <div class="card" style="border-left:5px solid var(--leaf)"><strong>Nên</strong><ul><li>Bão hòa vừa phải (−5 đến −10), tương phản thấp–trung bình</li><li>Giữ chi tiết lông, màu sản phẩm đúng thực tế</li><li>Tỉ lệ 1:1 và 4:5 (mạng xã hội), 16:9 (banner), 4:3 (sản phẩm)</li><li>Ghi nguồn ảnh khi không phải ảnh tự chụp</li></ul></div>
+  <div class="card" style="border-left:5px solid #c9361a"><strong>Tránh</strong><ul><li>Thú cưng buồn bã, ốm yếu để gây áp lực</li><li>Flash gắt, nền studio trắng toát, filter nặng</li><li>Ảnh stock lệch bối cảnh, ảnh AI sai giải phẫu</li><li>Logo nhãn hàng không phải đối tác</li></ul></div>
+</div>
+</section>
+
+<!-- 7 -->
+<section id="ung-dung">
+<span class="num">07 · Ứng dụng</span>
+<h2>Từ màn hình đến chiếc hộp</h2>
+<div class="ap">
+  <div><div class="icon"><svg class="mk"><use href="#m"/></svg></div><p class="cap">App icon và PWA</p></div>
+  <div><div class="av"><svg class="mk"><use href="#m"/></svg></div><p class="cap">Ảnh đại diện Facebook, Zalo</p></div>
+</div>
+
+<h3>Bao bì Pet Box</h3>
+<p class="mut">Nắp cam có họa tiết, logo giữa nắp để khi chụp unboxing thương hiệu vẫn là điểm nhìn đầu tiên; mặt bên Than chì.</p>
+<div class="scroll"><svg viewBox="0 0 520 220" style="width:100%;min-width:480px;max-width:760px;display:block;--p:#fff;--b:#263238;--f:#fff" role="img" aria-label="Mặt nắp và mặt bên của hộp Pet Box">
+<defs><pattern id="pt3" width="60" height="60" patternUnits="userSpaceOnUse"><use href="#m" x="4" y="4" width="20" height="20" opacity=".18" style="--b:#fff"/><use href="#m" x="34" y="34" width="20" height="20" opacity=".18" style="--b:#fff"/></pattern></defs>
+<rect x="10" y="10" width="300" height="200" rx="8" fill="#fb4b1f"/><rect x="10" y="10" width="300" height="200" rx="8" fill="url(#pt3)"/>
+<rect x="95" y="70" width="130" height="80" rx="10" fill="#fb4b1f"/>
+<use href="#m" x="104" y="84" width="50" height="50"/><text x="158" y="120" font-family="Be Vietnam Pro,Inter,sans-serif" font-weight="800" font-size="26" fill="#fff" letter-spacing="-.9">SenBox</text>
+<rect x="322" y="10" width="188" height="200" rx="8" fill="#263238"/>
+<text x="340" y="60" font-family="Be Vietnam Pro,Inter,sans-serif" font-weight="800" font-size="18" fill="#fff4ee">Pet Box</text>
+<text x="340" y="84" font-family="Inter,sans-serif" font-size="12" fill="#fff4ee">Giao mỗi tháng, đúng khẩu phần.</text>
+<text x="340" y="188" font-family="Inter,sans-serif" font-size="11" fill="#fb4b1f">Hotline 1900 0000</text>
+</svg></div>
+<div class="g2">
+<div><div class="lbl"><span class="lg wm"><svg class="mk"><use href="#m"/></svg><span><b>Sen</b>Box</span></span><hr><strong>Dành cho:</strong> Mochi, chó trưởng thành<br><strong>Kỳ giao:</strong> 3/6, tháng 12<br><strong>Không chứa:</strong> gà, ngũ cốc<hr>SB-10281<div class="bars"></div></div><p class="cap">Tem dán hộp: tên thú cưng và dị ứng ở trên cùng</p></div>
+<div><div class="thx"><span class="lg wm" style="font-size:22px"><svg class="mk"><use href="#m"/></svg><span><b>Sen</b>Box</span></span><strong>Cảm ơn bạn đã tin chọn SenBox.</strong><span style="font-size:13px">Nếu Mochi chưa thích món nào, nhắn chúng mình để đổi cho kỳ sau.</span></div><p class="cap">Thẻ cảm ơn bỏ trong hộp, 90 × 55 mm</p></div>
+</div>
+
+<h3>Danh thiếp</h3>
+<div class="g2">
+<div><div class="bc f"><span class="lg wm"><svg class="mk"><use href="#m"/></svg><span><b>Sen</b>Box</span></span></div><p class="cap">Mặt trước, 90 × 54 mm</p></div>
+<div><div class="bc k"><div><strong style="font:700 16px 'Be Vietnam Pro'">Họ và tên</strong><br><span style="color:#5d6b72">Chức danh</span></div><div>1900 0000<br>senbox.id.vn</div></div><p class="cap">Mặt sau (mẫu bố cục)</p></div>
+</div>
+
+<h3>Mạng xã hội và email giao dịch</h3>
+<div class="g2">
+<div><div class="post"><svg class="mk"><use href="#m"/></svg><strong>Hộp tháng này đã sẵn sàng cho bé cưng.</strong><span style="font:600 14px Inter">senbox.id.vn</span></div><p class="cap">Bài đăng 1:1: một câu, chữ trắng đậm trên Cam Sen</p></div>
+<div><div class="mail"><div class="h"><span class="lg wm"><svg class="mk"><use href="#m"/></svg><span><b>Sen</b>Box</span></span></div><div class="c"><h3>Đơn SB-10281 đang trên đường đến</h3><p style="margin:0 0 4px;color:#5d6b72">Dự kiến giao trong 2 ngày.</p><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><span class="btn">Theo dõi đơn hàng</span></div></div><p class="cap">Email: thanh logo than chì, một thông điệp, một nút</p></div>
+</div>
+</section>
+
+<footer>Quy định chi tiết và quy ước dùng trong code: xem <code>README.md</code> cùng thư mục. File logo, họa tiết và icon: <code>assets/</code>.</footer>
+</main>
+</body>
+</html>
