@@ -230,7 +230,7 @@ def test_manual_payment_check_rejects_mismatched_paid_amount(monkeypatch) -> Non
   assert payment.status == "PENDING"
 
 
-def test_payment_confirmation_email_excludes_grooming_appointments() -> None:
+def test_payment_confirmation_email_includes_grooming_appointments() -> None:
   payment = SimpleNamespace(
     payment_code="TX-123456789",
     amount_vnd=200_000,
@@ -261,7 +261,7 @@ def test_payment_confirmation_email_excludes_grooming_appointments() -> None:
 
   assert len(background_tasks.tasks) == 1
   included_orders = background_tasks.tasks[0].args[4]
-  assert [order.order_code for order in included_orders] == ["SB-RETAIL"]
+  assert [order.order_code for order in included_orders] == ["SB-GROOMING", "SB-RETAIL"]
 
 
 def test_payos_settings_load_documented_environment_variables(monkeypatch) -> None:

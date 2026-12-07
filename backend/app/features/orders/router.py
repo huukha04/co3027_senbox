@@ -65,7 +65,9 @@ def _schedule_payment_confirmation_emails(
 ) -> None:
   grouped_orders: dict[str, tuple[str, list[Order]]] = {}
   for order in payment.orders:
-    if order.order_type == "GROOMING" or order.subscription_cycle_number is not None:
+    # Prepaid delivery cycles are covered by their paying order; grooming orders are included
+    # because appointments booked through checkout get no separate booking email.
+    if order.subscription_cycle_number is not None:
       continue
     recipient_email = order.customer_email.strip()
     if not recipient_email:
@@ -76,9 +78,16 @@ def _schedule_payment_confirmation_emails(
       grouped_orders[key] = (recipient_email, [])
     grouped_orders[key][1].append(order)
 
+  if not grouped_orders:
+    logger.info("Payment %s has no orders that need a confirmation email", getattr(payment, "payment_code", payment.id))
   for recipient_email, orders in grouped_orders.values():
     if not orders:
       continue
+    logger.info(
+      "Scheduling payment confirmation email for %s (%d orders)",
+      payment.payment_code,
+      len(orders),
+    )
     customer_name = next(
       (order.recipient_name for order in orders if order.recipient_name),
       "Quý khách",

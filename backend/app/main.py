@@ -50,6 +50,14 @@ from app.features.orders.models import Order, OrderDetail
 from app.features.payments.models import Payment
 from app.router import router
 
+# Show the application's own INFO logs (email delivery, payments) next to uvicorn's.
+_app_log_handler = logging.StreamHandler()
+_app_log_handler.setFormatter(logging.Formatter("%(levelname)s:     [%(name)s] %(message)s"))
+_app_logger = logging.getLogger("app")
+_app_logger.setLevel(logging.INFO)
+if not _app_logger.handlers:
+  _app_logger.addHandler(_app_log_handler)
+
 logger = logging.getLogger(__name__)
 
 

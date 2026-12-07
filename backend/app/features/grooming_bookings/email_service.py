@@ -124,6 +124,7 @@ Xem lịch hẹn: {bookings_url}
       server.ehlo()
       server.login(smtp_settings.email, password)
       server.send_message(message)
+    logger.info("Sent email '%s' to %s", message["Subject"], message["To"])
   except (OSError, smtplib.SMTPException):
     logger.exception("Could not send grooming booking email")
     raise
