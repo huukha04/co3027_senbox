@@ -3,6 +3,7 @@ import { Link } from "react-router-dom"
 import {
   getAdminOrderErrorMessage,
   getAdminOrders,
+  type AdminOrderSortKey,
   type AdminOrder,
   type AdminOrderStatusFilter,
   type AdminOrderType,
@@ -10,7 +11,8 @@ import {
 } from "@/api/admin-orders"
 import { formatVnd } from "@/api/products"
 import { useLanguage, useTranslations, type PageTranslations, type TranslationKey } from "@/components/common/language-context"
-import { Badge } from "@/components/ui/badge"
+import { SortableHead, type SortState } from "@/components/common/sortable-head"
+import { StatusBadge } from "@/components/common/status-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -119,12 +121,6 @@ const statusLabels: Record<string, TranslationKey> = {
   CANCELLED: "Cancelled",
 }
 
-function statusVariant(status: string) {
-  if (status === "DELIVERY_FAILED") return "destructive" as const
-  if (status === "DELIVERED") return "default" as const
-  return "outline" as const
-}
-
 export default function OrdersPage() {
   const { language } = useLanguage()
   const t = useTranslations(translations)
@@ -134,6 +130,7 @@ export default function OrdersPage() {
   const [searchInput, setSearchInput] = useState("")
   const [search, setSearch] = useState("")
   const [offset, setOffset] = useState(0)
+  const [sort, setSort] = useState<SortState<AdminOrderSortKey>>({ by: "created_at", dir: "desc" })
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -146,6 +143,8 @@ export default function OrdersPage() {
       q: search,
       order_type_filter: orderTypeFilter,
       status_filter: statusFilter,
+      sort_by: sort.by,
+      sort_dir: sort.dir,
     })
       .then((page) => {
         if (!active) return
@@ -162,7 +161,13 @@ export default function OrdersPage() {
     return () => {
       active = false
     }
-  }, [language, offset, orderTypeFilter, search, statusFilter])
+  }, [language, offset, orderTypeFilter, search, sort, statusFilter])
+
+  function changeSort(next: SortState<AdminOrderSortKey>) {
+    setLoading(true)
+    setOffset(0)
+    setSort(next)
+  }
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -240,13 +245,13 @@ export default function OrdersPage() {
           <Table className="min-w-[1120px]">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-36 whitespace-nowrap">{t("Order code")}</TableHead>
-                <TableHead className="w-52">{t("Customer")}</TableHead>
-                <TableHead className="w-36">{t("Type")}</TableHead>
+                <SortableHead className="w-36 whitespace-nowrap" label={t("Order code")} sortKey="order_code" sort={sort} onSort={changeSort} />
+                <SortableHead className="w-52" label={t("Customer")} sortKey="customer" sort={sort} onSort={changeSort} />
+                <SortableHead className="w-36" label={t("Type")} sortKey="type" sort={sort} onSort={changeSort} />
                 <TableHead className="min-w-64">{t("Items")}</TableHead>
-                <TableHead className="w-40">{t("Status")}</TableHead>
-                <TableHead className="w-32 whitespace-nowrap">{t("Amount")}</TableHead>
-                <TableHead className="w-44 whitespace-nowrap">{t("Created")}</TableHead>
+                <SortableHead className="w-40" label={t("Status")} sortKey="status" sort={sort} onSort={changeSort} />
+                <SortableHead className="w-32 whitespace-nowrap" label={t("Amount")} sortKey="amount" sort={sort} onSort={changeSort} firstDir="desc" />
+                <SortableHead className="w-44 whitespace-nowrap" label={t("Created")} sortKey="created_at" sort={sort} onSort={changeSort} firstDir="desc" />
                 <TableHead className="w-36">{t("Payment")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -274,9 +279,9 @@ export default function OrdersPage() {
                       : order.items.map((item) => `${item.name} × ${item.quantity}`).join(", ")}
                   </TableCell>
                   <TableCell>
-                    <Badge className="whitespace-nowrap" variant={statusVariant(order.status)}>
+                    <StatusBadge status={order.status}>
                       {t(statusLabels[order.status] ?? "Pending payment")}
-                    </Badge>
+                    </StatusBadge>
                   </TableCell>
                   <TableCell className="whitespace-nowrap">{formatVnd(order.amount_vnd)}</TableCell>
                   <TableCell className="whitespace-nowrap">{formatDate(order.created_at)}</TableCell>
@@ -284,16 +289,16 @@ export default function OrdersPage() {
                     {order.payment_id ? (
                       <Link
                         to={`/admin/transactions/${encodeURIComponent(order.payment_id)}`}
-                        className="whitespace-nowrap text-sm font-medium text-sky-700 hover:underline dark:text-sky-300"
+                        className="whitespace-nowrap text-sm font-medium text-ink-sky hover:underline "
                       >
                         {t("Payment")}
                       </Link>
                     ) : order.order_type === "GROOMING" ? (
-                      <Link to="/admin/grooming" className="whitespace-nowrap text-sm font-medium text-sky-700 hover:underline dark:text-sky-300">
+                      <Link to="/admin/grooming" className="whitespace-nowrap text-sm font-medium text-ink-sky hover:underline ">
                         {t("Manage booking")}
                       </Link>
                     ) : (
-                      <Link to="/admin/deliveries" className="whitespace-nowrap text-sm font-medium text-sky-700 hover:underline dark:text-sky-300">
+                      <Link to="/admin/deliveries" className="whitespace-nowrap text-sm font-medium text-ink-sky hover:underline ">
                         {t("Manage delivery")}
                       </Link>
                     )}

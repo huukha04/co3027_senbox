@@ -235,7 +235,7 @@ export default function PetProfilePage() {
             <legend>{t("Species")}</legend>
             <div className="flex gap-2">
               {(["DOG", "CAT"] as const).map((species) => (
-                <Button key={species} type="button" variant={form.species === species ? "default" : "outline"} onClick={() => setForm((current) => ({ ...current, species, breed: "" }))} className={form.species === species ? "bg-[#fb4b1f] text-white hover:bg-[#e64018]" : ""}>{t(species === "DOG" ? "Dog" : "Cat")}</Button>
+                <Button key={species} type="button" variant={form.species === species ? "default" : "outline"} onClick={() => setForm((current) => ({ ...current, species, breed: "" }))} className={form.species === species ? "bg-primary text-primary-foreground hover:bg-primary/90" : ""}>{t(species === "DOG" ? "Dog" : "Cat")}</Button>
               ))}
             </div>
           </fieldset>
@@ -273,7 +273,7 @@ export default function PetProfilePage() {
           </label>
           {error && <p role="alert" className="text-sm text-destructive sm:col-span-2">{error}</p>}
           <div className="sm:col-span-2">
-            <Button type="submit" disabled={saving} className="h-11 rounded-none bg-[#fb4b1f] px-5 text-white hover:bg-[#e64018]">
+            <Button type="submit" disabled={saving} className="h-11 bg-primary px-5 text-primary-foreground hover:bg-primary/90">
               {saving ? t("Saving profile...") : t("Save profile & see recommendations")}
             </Button>
           </div>

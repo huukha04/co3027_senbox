@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
-import { Minus, PawPrint, Plus } from "lucide-react"
+import { Check, Minus, PawPrint, Plus } from "lucide-react"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import {
   getBoxRecommendations,
@@ -26,6 +27,7 @@ import {
 } from "@/components/common/delivery-address-fields"
 import { useCustomerAuth } from "@/components/common/customer-auth-context"
 import { useLanguage, useTranslations, type PageTranslations } from "@/components/common/language-context"
+import { useSeo } from "@/components/common/seo"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -33,6 +35,8 @@ import { Input } from "@/components/ui/input"
 
 const translations: PageTranslations = {
   en: {
+    "Monthly Pet Box": "Monthly Pet Box",
+    "Build a monthly care box for your dog or cat: food, litter, treats, and toys matched to your pet's profile and allergies.": "Build a monthly care box for your dog or cat: food, litter, treats, and toys matched to your pet's profile and allergies.",
     "Home / Pet Box / Build your box": "Home / Pet Box / Build your box",
     "Build a box for {name}": "Build a box for {name}",
     "Products are filtered by species and saved allergy tags.": "Products are filtered by species and saved allergy tags.",
@@ -61,6 +65,7 @@ const translations: PageTranslations = {
     "Toys & treats": "Toys & treats",
     Required: "Essential",
     "Out of stock": "Out of stock",
+    "Choose a product": "Choose a product",
     "In stock: {quantity}": "In stock: {quantity}",
     "Include in box": "Include in box",
     "Some essential items are currently out of stock.": "Some essential items are currently out of stock.",
@@ -110,6 +115,8 @@ const translations: PageTranslations = {
     "Increase quantity for {productName}": "Increase quantity for {productName}",
   },
   vi: {
+    "Monthly Pet Box": "Hộp thú cưng định kỳ",
+    "Build a monthly care box for your dog or cat: food, litter, treats, and toys matched to your pet's profile and allergies.": "Tạo hộp chăm sóc hằng tháng cho chó mèo: thức ăn, cát vệ sinh, bánh thưởng và đồ chơi phù hợp hồ sơ và dị ứng của bé.",
     "Home / Pet Box / Build your box": "Trang chủ / Hộp thú cưng / Tạo hộp",
     "Build a box for {name}": "Tạo hộp cho {name}",
     "Products are filtered by species and saved allergy tags.": "Sản phẩm được lọc theo loài và thông tin dị ứng đã lưu.",
@@ -138,6 +145,7 @@ const translations: PageTranslations = {
     "Toys & treats": "Đồ chơi & bánh thưởng",
     Required: "Thiết yếu",
     "Out of stock": "Tạm hết hàng",
+    "Choose a product": "Chọn sản phẩm",
     "In stock: {quantity}": "Còn hàng: {quantity}",
     "Include in box": "Thêm vào hộp",
     "Some essential items are currently out of stock.": "Một số sản phẩm thiết yếu hiện đang hết hàng.",
@@ -264,6 +272,11 @@ export default function RecommendationResultPage() {
   const { user, isSessionLoading } = useCustomerAuth()
   const { language } = useLanguage()
   const t = useTranslations(translations)
+  useSeo({
+    title: t("Monthly Pet Box"),
+    description: t("Build a monthly care box for your dog or cat: food, litter, treats, and toys matched to your pet's profile and allergies."),
+    path: "/pet-box",
+  })
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const petId = params.get("petId") ?? ""
@@ -492,7 +505,7 @@ export default function RecommendationResultPage() {
           <p className="font-semibold">{t("Add a pet profile to get personalized box recommendations.")}</p>
           <Button
             render={<Link to={user ? "/account/pets" : "/pet-profile/create"} />}
-            className="mt-4 rounded-lg bg-[#fb4b1f] text-white hover:bg-[#e64018]"
+            className="mt-4 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {t("Add pet profile")}
           </Button>
@@ -613,15 +626,21 @@ export default function RecommendationResultPage() {
         {user && savedPets.length > 1 && (
           <label className="grid w-full gap-1.5 text-sm font-medium sm:w-auto sm:min-w-48">
             <span>{t("Choose a pet")}</span>
-            <select
+            <Select
               value={pet.id}
-              onChange={(event) => navigate(`/pet-box?petId=${encodeURIComponent(event.target.value)}`)}
-              className="h-10 w-full rounded-none border border-input bg-background px-3 text-foreground"
+              onValueChange={(value) => {
+                if (value) navigate(`/pet-box?petId=${encodeURIComponent(value)}`)
+              }}
             >
-              {savedPets.map((savedPet) => (
-                <option key={savedPet.id} value={savedPet.id}>{savedPet.name}</option>
-              ))}
-            </select>
+              <SelectTrigger className="h-10 w-full bg-card">
+                <SelectValue>{pet.name}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {savedPets.map((savedPet) => (
+                  <SelectItem key={savedPet.id} value={savedPet.id}>{savedPet.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </label>
         )}
       </Card>
@@ -670,21 +689,26 @@ export default function RecommendationResultPage() {
                           ))
                       setCartError("")
                     }}
-                    className={`min-h-32 rounded-xl border p-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                    className={`relative min-h-32 rounded-xl border bg-card p-4 text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                       isSelected
-                        ? "border-primary bg-primary/5 shadow-sm"
-                        : "border-border bg-card hover:border-primary/50 hover:bg-accent/40"
+                        ? "border-brand shadow-md ring-2 ring-brand"
+                        : "border-border hover:border-brand/60 hover:shadow-sm"
                     }`}
                   >
+                    {isSelected && (
+                      <span aria-hidden="true" className="absolute right-2.5 top-2.5 grid size-5 place-items-center rounded-full bg-brand text-white">
+                        <Check className="size-3.5" strokeWidth={3} />
+                      </span>
+                    )}
                     <span
                       aria-hidden="true"
                       className={`mx-auto mb-2 grid size-9 place-items-center rounded-full text-lg ${
-                        isSelected ? "bg-primary/10" : "bg-muted"
+                        isSelected ? "bg-brand-blush" : "bg-muted"
                       }`}
                     >
                       {getGroupIcon(group)}
                     </span>
-                    <span className="block text-sm font-semibold">
+                    <span className={`block text-sm font-semibold ${isSelected ? "text-primary" : ""}`}>
                       {isCustomGroup
                         ? t("Create your own box")
                         : language === "vi" ? group.name_vi : group.name_en}
@@ -700,19 +724,19 @@ export default function RecommendationResultPage() {
             </div>
           </div>
 
-          <div className="grid gap-3">
+          <div className="grid gap-3 md:grid-cols-2">
             {boxSlots.map((slot) => {
               const candidates = [slot.recommended_product, ...slot.alternatives]
                 .filter((product): product is Product => product !== null)
               const selected = candidates.find((product) => selectedIds.includes(product.id)) ?? null
               return (
-                <Card key={slot.key} className="border-border p-4 shadow-none">
+                <Card key={slot.key} className="min-w-0 border-border p-4 shadow-none">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-semibold">
                       {language === "vi" ? slot.name_vi : slot.name_en}
                     </h3>
                     {slot.required && (
-                      <span className="text-xs text-muted-foreground">
+                      <span className="rounded-full bg-brand-blush px-2 py-0.5 text-[11px] font-medium text-primary">
                         {t("Required")}
                       </span>
                     )}
@@ -720,6 +744,7 @@ export default function RecommendationResultPage() {
                       <label className="flex items-center gap-2 text-xs">
                         <input
                           type="checkbox"
+                          className="size-4 accent-primary"
                           checked={selected !== null}
                           onChange={(event) => toggleSlot(slot, event.target.checked)}
                         />
@@ -733,19 +758,32 @@ export default function RecommendationResultPage() {
                     <p className="mt-3 text-sm text-muted-foreground">{t("Enable this category to add one pack to the box.")}</p>
                   ) : (
                     <>
-                      <select
+                      <Select
                         value={selected?.id ?? ""}
-                        onChange={(event) => chooseSlotProduct(slot, event.target.value)}
-                        className="mt-3 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                        onValueChange={(value) => {
+                          if (value) chooseSlotProduct(slot, value)
+                        }}
                       >
-                        {candidates.map((product) => (
-                          <option key={product.id} value={product.id}>
-                            {product.name} · {product.stock_quantity > 0
-                              ? t("In stock: {quantity}", { quantity: product.stock_quantity })
-                              : t("Out of stock")}
-                          </option>
-                        ))}
-                      </select>
+                        <SelectTrigger className="mt-3 h-10 w-full bg-card text-sm">
+                          <SelectValue>
+                            <span className="truncate">{selected?.name ?? t("Choose a product")}</span>
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {candidates.map((product) => (
+                            <SelectItem key={product.id} value={product.id}>
+                              <span className="flex min-w-0 flex-col">
+                                <span className="truncate">{product.name}</span>
+                                <span className={`text-xs ${product.stock_quantity > 0 ? "text-muted-foreground" : "text-destructive"}`}>
+                                  {product.stock_quantity > 0
+                                    ? t("In stock: {quantity}", { quantity: product.stock_quantity })
+                                    : t("Out of stock")}
+                                </span>
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       {selected && (
                         <div className="mt-3 flex items-center gap-3">
                           {selected.image_url
@@ -754,7 +792,7 @@ export default function RecommendationResultPage() {
                           <div className="min-w-0 flex-1">
                             <p className="line-clamp-2 text-sm font-medium">{selected.name}</p>
                             <p className="mt-1 text-sm font-bold">{formatVnd(selected.price_vnd)}</p>
-                            <p className={`mt-1 text-xs ${selected.stock_quantity > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}`}>
+                            <p className={`mt-1 text-xs ${selected.stock_quantity > 0 ? "text-ink-leaf " : "text-destructive"}`}>
                               {selected.stock_quantity > 0
                                 ? t("In stock: {quantity}", { quantity: selected.stock_quantity })
                                 : t("Out of stock")}
@@ -770,8 +808,8 @@ export default function RecommendationResultPage() {
             })}
           </div>
 
-          <section className="mt-6">
-            <div className="mb-3">
+          <Card className="mt-6 gap-0 border-border p-5 shadow-none">
+            <div className="mb-4">
               <h2 className="text-lg font-bold">{t("Add other products")}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 {t("Choose additional items beyond this preset box composition.")}
@@ -821,7 +859,7 @@ export default function RecommendationResultPage() {
                       role="region"
                       aria-label={t("Additional product options")}
                       tabIndex={0}
-                      className="max-h-[34rem] overflow-y-auto overscroll-contain rounded-md border border-border p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="-mx-1 max-h-[34rem] overflow-y-auto overscroll-contain p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <div className="grid gap-3 sm:grid-cols-2">
                         {visibleExtraProducts.map((product) => {
@@ -832,15 +870,16 @@ export default function RecommendationResultPage() {
                           return (
                             <div
                               key={product.id}
-                              className={`rounded-lg border p-3 transition-colors ${
+                              className={`rounded-xl border bg-background p-3 transition-all ${
                                 selected
-                                  ? "border-primary bg-primary/5"
-                                  : "border-border bg-card hover:border-primary/50"
+                                  ? "border-brand bg-card shadow-sm ring-1 ring-brand"
+                                  : "border-border hover:border-brand/60 hover:bg-card"
                               } ${inStock ? "" : "opacity-60"}`}
                             >
-                              <label className={`flex gap-3 ${inStock ? "cursor-pointer" : "cursor-not-allowed"}`}>
+                              <label className={`flex items-center gap-3 ${inStock ? "cursor-pointer" : "cursor-not-allowed"}`}>
                                 <input
                                   type="checkbox"
+                                  className="size-4 shrink-0 accent-primary"
                                   checked={selected}
                                   disabled={!inStock}
                                   aria-label={`${t("Add product to each cycle")}: ${product.name}`}
@@ -856,12 +895,12 @@ export default function RecommendationResultPage() {
                                   }}
                                 />
                                 {product.image_url
-                                  ? <img src={product.image_url} alt="" className="size-16 shrink-0 rounded-md object-cover" />
+                                  ? <img src={product.image_url} alt="" className="size-16 shrink-0 rounded-lg bg-white object-contain p-1" />
                                   : <div className="grid size-16 shrink-0 place-items-center rounded-md bg-muted text-xl" aria-hidden="true">🐾</div>}
                                 <span className="min-w-0 flex-1">
                                   <span className="block line-clamp-2 text-sm font-medium">{product.name}</span>
-                                  <span className="mt-1 block text-sm font-bold">{formatVnd(product.price_vnd)}</span>
-                                  <span className={`mt-1 block text-xs ${inStock ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}`}>
+                                  <span className="mt-1 block text-sm font-bold text-primary">{formatVnd(product.price_vnd)}</span>
+                                  <span className={`mt-1 block text-xs ${inStock ? "text-brand-leaf" : "text-destructive"}`}>
                                     {inStock
                                       ? t("In stock: {quantity}", { quantity: product.stock_quantity })
                                       : t("Out of stock")}
@@ -915,19 +954,29 @@ export default function RecommendationResultPage() {
                 )}
               </>
             )}
-          </section>
+          </Card>
         </section>
 
           <form onSubmit={checkout}>
-          <Card className="sticky top-24 border-border p-5 shadow-none">
+          <Card className="sticky top-24 min-w-0 border-border p-5 shadow-none">
             <h2 className="text-lg font-bold">{t("Box summary")}</h2>
             <label className="mt-4 grid gap-1.5 text-sm font-medium">{t("Prepaid cycles")}
-              <select value={cyclesCount} onChange={(event) => setCyclesCount(Number(event.target.value) as 1 | 3 | 6 | 12)} className="h-10 border border-input bg-background px-2">
-                <option value={1}>{t("1 cycle")}</option>
-                <option value={3}>{t("3 cycles")}</option>
-                <option value={6}>{t("6 cycles")}</option>
-                <option value={12}>{t("12 cycles")}</option>
-              </select>
+              <Select
+                value={String(cyclesCount)}
+                onValueChange={(value) => {
+                  if (value) setCyclesCount(Number(value) as 1 | 3 | 6 | 12)
+                }}
+              >
+                <SelectTrigger className="h-10 w-full bg-card font-normal">
+                  <SelectValue>{t(cyclesCount === 1 ? "1 cycle" : `${cyclesCount} cycles`)}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">{t("1 cycle")}</SelectItem>
+                  <SelectItem value="3">{t("3 cycles")}</SelectItem>
+                  <SelectItem value="6">{t("6 cycles")}</SelectItem>
+                  <SelectItem value="12">{t("12 cycles")}</SelectItem>
+                </SelectContent>
+              </Select>
             </label>
             <p className="mt-1 text-xs text-muted-foreground">{t("One cycle equals 30 days.")}</p>
             <div className="mt-4 flex justify-between text-sm"><span>{t("Selected products")}</span><span>{selectedProductCount}</span></div>
@@ -935,13 +984,13 @@ export default function RecommendationResultPage() {
             <div className="mt-2 flex justify-between font-bold"><span>{t("Package total (paid upfront)")}</span><span>{formatVnd(total * cyclesCount)}</span></div>
             <p className="mt-3 text-xs leading-5 text-muted-foreground">{t("After the prepaid package, renew manually.")}</p>
             {user && (
-              <div className="mt-4 grid gap-3 border-t border-border pt-4">
+              <div className="mt-4 grid min-w-0 gap-3 border-t border-border pt-4">
                 <DeliveryAddressFields key={user.id} value={deliveryDetails} onChange={setDeliveryDetails} />
               </div>
             )}
             {(hasOutOfStockSelection || !requiredSlotsAvailable) && <p className="mt-3 text-xs text-destructive">{t("Some essential items are currently out of stock.")}</p>}
             {cartError && <p role="alert" className="mt-3 text-xs text-destructive">{t(cartError)}</p>}
-            <Button type="submit" disabled={isSubmitting || selectedProducts.length < 2 || !requiredSlotsAvailable || hasOutOfStockSelection} className="mt-5 h-11 w-full rounded-lg bg-[#fb4b1f] text-white hover:bg-[#e64018]">
+            <Button type="submit" disabled={isSubmitting || selectedProducts.length < 2 || !requiredSlotsAvailable || hasOutOfStockSelection} className="mt-5 h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-primary/90">
               {isSubmitting ? t("Preparing payment...") : t(user ? "Continue to checkout" : "Sign in to subscribe")}
             </Button>
           </Card>

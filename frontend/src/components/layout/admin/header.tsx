@@ -27,7 +27,7 @@ export default function AdminHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-40 flex h-16 items-center justify-end gap-2 border-b border-border bg-background px-4 sm:px-7 dark:border-slate-600 dark:bg-[#263238]">
+    <header className="sticky top-0 z-40 flex h-16 items-center justify-end gap-2 border-b border-border bg-background px-4 sm:px-7 dark:bg-brand-ink">
       <SettingsMenu />
       <Popover>
         <PopoverTrigger
@@ -36,7 +36,7 @@ export default function AdminHeader() {
               type="button"
               variant="secondary"
               size="icon"
-              className="rounded-full bg-orange-50 text-xs font-semibold text-[#fb4b1f] hover:bg-orange-100"
+              className="rounded-full bg-brand-blush text-xs font-semibold text-primary hover:bg-brand-blush"
               aria-label={t("Admin account")}
             >
               AD

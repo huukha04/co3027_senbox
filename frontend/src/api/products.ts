@@ -23,7 +23,7 @@ export type ProductFilterOptions = {
   brands: string[]
 }
 
-export type AdminProductSort = "newest" | "name_asc" | "name_desc"
+export type AdminProductSortKey = "created_at" | "name" | "category" | "price" | "stock" | "status"
 
 export type CartLine = {
   productId: string
@@ -37,19 +37,64 @@ export type CartLine = {
 const CART_STORAGE_KEY = "senbox_guest_cart"
 export const CART_UPDATED_EVENT = "senbox:cart-updated"
 
+function isProduct(value: unknown): value is Product {
+  if (typeof value !== "object" || value === null) return false
+  return (
+    "id" in value &&
+    typeof value.id === "string" &&
+    "name" in value &&
+    typeof value.name === "string" &&
+    "slug" in value &&
+    typeof value.slug === "string" &&
+    "category" in value &&
+    typeof value.category === "string" &&
+    "category_id" in value &&
+    (typeof value.category_id === "string" || value.category_id === null) &&
+    "species" in value &&
+    (value.species === "ALL" || value.species === "DOG" || value.species === "CAT") &&
+    "brand" in value &&
+    typeof value.brand === "string" &&
+    "description" in value &&
+    typeof value.description === "string" &&
+    "allergen_tags" in value &&
+    Array.isArray(value.allergen_tags) &&
+    value.allergen_tags.every((tag) => typeof tag === "string") &&
+    "image_url" in value &&
+    typeof value.image_url === "string" &&
+    "price_vnd" in value &&
+    typeof value.price_vnd === "number" &&
+    "stock_quantity" in value &&
+    typeof value.stock_quantity === "number" &&
+    "is_active" in value &&
+    typeof value.is_active === "boolean" &&
+    "created_at" in value &&
+    typeof value.created_at === "string"
+  )
+}
+
 export async function listProducts(filters: {
   q?: string
-  category?: string
+  /** One category name, or several to match any of them. */
+  category?: string | string[]
   species?: string
   brand?: string
   min_price?: number
   max_price?: number
   in_stock?: boolean
-  sort?: "name" | "price_asc" | "price_desc" | "newest"
+  sort?: "name" | "price_asc" | "price_desc" | "newest" | "best_selling"
   limit?: number
   offset?: number
 } = {}): Promise<Product[]> {
-  const { data } = await axiosInstance.get<Product[]>("/products", { params: filters })
+  // Repeat array params as `category=a&category=b`, the form FastAPI reads as a list.
+  const { data } = await axiosInstance.get<unknown>("/products", {
+    params: filters,
+    paramsSerializer: { indexes: null },
+  })
+  if (!Array.isArray(data) || !data.every(isProduct)) {
+    throw new TypeError(
+      "Invalid response from GET /products: expected a list of products.",
+    )
+  }
   return data
 }
 
@@ -66,10 +111,10 @@ export async function getProduct(slug: string): Promise<Product> {
 export async function listAdminProducts(
   limit: number,
   offset: number,
-  sort: AdminProductSort,
+  sort: { sort_by: AdminProductSortKey; sort_dir: "asc" | "desc" },
 ): Promise<PageResponse<Product>> {
   const { data } = await axiosInstance.get<PageResponse<Product>>("/admin/products/page", {
-    params: { limit, offset, sort },
+    params: { limit, offset, ...sort },
   })
   return data
 }

@@ -218,7 +218,7 @@ def test_cod_order_records_inventory_outflow(
       items=[{"product_id": product.id, "quantity": 2}],
       recipient_name="SenBox Customer",
       recipient_phone="0901234567",
-      shipping_address="1 Pet Street",
+      shipping_address="1 Pet Street, Phường Sài Gòn, Thành phố Hồ Chí Minh",
     ),
     user.id,
   )
@@ -250,7 +250,7 @@ def test_paying_reserved_order_records_inventory_outflow(
       items=[{"product_id": product.id, "quantity": 2}],
       recipient_name="SenBox Customer",
       recipient_phone="0901234567",
-      shipping_address="1 Pet Street",
+      shipping_address="1 Pet Street, Phường Sài Gòn, Thành phố Hồ Chí Minh",
     ),
     user.id,
   )
@@ -302,7 +302,7 @@ def test_checkout_creates_typed_orders_and_one_payment_with_prepaid_stock(
       ],
       recipient_name="SenBox Customer",
       recipient_phone="0901234567",
-      shipping_address="1 Pet Street",
+      shipping_address="1 Pet Street, Phường Sài Gòn, Thành phố Hồ Chí Minh",
       pet_id=pet.id,
       pet_name=pet.name,
       subscription_frequency_days=30,
@@ -384,7 +384,7 @@ def test_guest_checkout_requires_email_and_uses_a_private_payment_token(
       items=[{"product_id": product.id, "quantity": 1}],
       recipient_name="Guest Customer",
       recipient_phone="0901234567",
-      shipping_address="1 Pet Street",
+      shipping_address="1 Pet Street, Phường Sài Gòn, Thành phố Hồ Chí Minh",
     )
 
   payment = OrderRepository(inventory_session).create_checkout(
@@ -394,7 +394,7 @@ def test_guest_checkout_requires_email_and_uses_a_private_payment_token(
       items=[{"product_id": product.id, "quantity": 1}],
       recipient_name="Guest Customer",
       recipient_phone="0901234567",
-      shipping_address="1 Pet Street",
+      shipping_address="1 Pet Street, Phường Sài Gòn, Thành phố Hồ Chí Minh",
     ),
     None,
     None,
@@ -447,7 +447,7 @@ def test_due_prepaid_cycle_creates_zero_value_order_and_consumes_reserved_stock(
     amount_vnd=270_000,
     recipient_name="SenBox Customer",
     recipient_phone="0901234567",
-    shipping_address="1 Pet Street",
+    shipping_address="1 Pet Street, Phường Sài Gòn, Thành phố Hồ Chí Minh",
     pet_name="Milo",
     subscription_frequency_days=30,
     subscription_cycles=3,

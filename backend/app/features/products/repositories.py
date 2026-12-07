@@ -5,8 +5,13 @@ from sqlalchemy.orm import Session
 
 from app.features.categories.models import ProductCategory
 from app.features.inventory.models import InventoryMovement
+from app.features.orders.models import Order, OrderDetail
 from app.features.products.models import Product
 from app.features.products.schemas import ProductCreateRequest, ProductUpdateRequest
+
+
+# Orders in these states never completed a sale, so they do not count toward best sellers.
+UNSOLD_ORDER_STATUSES = ("PENDING_PAYMENT", "PAYMENT_FAILED", "CANCELLED")
 
 
 class InvalidProductCategoryError(Exception):
@@ -21,7 +26,7 @@ class ProductRepository:
     self,
     *,
     query: str = "",
-    category: str = "",
+    categories: list[str] | None = None,
     species: str = "",
     brand: str = "",
     min_price: int | None = None,
@@ -37,8 +42,8 @@ class ProductRepository:
     )
     if query:
       statement = statement.where(Product.name.ilike(f"%{query}%"))
-    if category:
-      statement = statement.where(Product.category == category)
+    if categories:
+      statement = statement.where(Product.category.in_(categories))
     if species:
       statement = statement.where(Product.species.in_((species, "ALL")))
     if brand:
@@ -55,7 +60,27 @@ class ProductRepository:
       "price_asc": (Product.price_vnd.asc(), Product.name.asc(), Product.id.asc()),
       "price_desc": (Product.price_vnd.desc(), Product.name.asc(), Product.id.asc()),
       "newest": (Product.created_at.desc(), Product.id.desc()),
-    }[sort]
+    }.get(sort)
+    if sort == "best_selling":
+      units_sold = (
+        select(
+          OrderDetail.product_id.label("product_id"),
+          func.sum(OrderDetail.quantity).label("units"),
+        )
+        .join(Order, Order.id == OrderDetail.order_id)
+        .where(
+          OrderDetail.product_id.is_not(None),
+          Order.status.not_in(UNSOLD_ORDER_STATUSES),
+        )
+        .group_by(OrderDetail.product_id)
+        .subquery()
+      )
+      statement = statement.outerjoin(units_sold, units_sold.c.product_id == Product.id)
+      ordering = (
+        func.coalesce(units_sold.c.units, 0).desc(),
+        Product.created_at.desc(),
+        Product.id.asc(),
+      )
     return list(
       self.db.scalars(
         statement.order_by(*ordering).offset(offset).limit(limit),
@@ -100,16 +125,29 @@ class ProductRepository:
     limit: int,
     offset: int,
     sort: str = "newest",
+    sort_by: str | None = None,
+    sort_dir: str = "asc",
   ) -> tuple[list[Product], int]:
     statement = select(Product).where(Product.deleted_at.is_(None))
     total = self.db.scalar(
       select(func.count()).select_from(Product).where(Product.deleted_at.is_(None)),
     ) or 0
-    ordering = {
-      "newest": (Product.created_at.desc(), Product.id.desc()),
-      "name_asc": (Product.name.asc(), Product.id.asc()),
-      "name_desc": (Product.name.desc(), Product.id.desc()),
-    }[sort]
+    if sort_by is not None:
+      column = {
+        "created_at": Product.created_at,
+        "name": Product.name,
+        "category": Product.category,
+        "price": Product.price_vnd,
+        "stock": Product.stock_quantity,
+        "status": Product.is_active,
+      }.get(sort_by, Product.created_at)
+      ordering = (column.asc() if sort_dir == "asc" else column.desc(), Product.name.asc(), Product.id.asc())
+    else:
+      ordering = {
+        "newest": (Product.created_at.desc(), Product.id.desc()),
+        "name_asc": (Product.name.asc(), Product.id.asc()),
+        "name_desc": (Product.name.desc(), Product.id.desc()),
+      }[sort]
     items = list(
       self.db.scalars(
         statement.order_by(*ordering)

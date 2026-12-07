@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel
 
@@ -39,6 +40,12 @@ class DashboardGroomingSummary(BaseModel):
   upcoming_7_days: int
 
 
+class DashboardScheduleGap(BaseModel):
+  branch_id: UUID
+  branch_name: str
+  dates: list[date]
+
+
 class AdminDashboardSummaryResponse(BaseModel):
   generated_at: datetime
   today: date
@@ -50,6 +57,7 @@ class AdminDashboardSummaryResponse(BaseModel):
   failed_payments_7d: int
   active_subscriptions: int
   grooming_schedule_days_to_open: int
+  grooming_schedule_gaps: list[DashboardScheduleGap]
   revenue_chart: list[DashboardRevenueDay]
   deliveries: DeliverySummaryResponse
   inventory: InventorySummaryResponse

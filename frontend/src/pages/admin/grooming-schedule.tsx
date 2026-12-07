@@ -15,8 +15,8 @@ import {
   useTranslations,
   type PageTranslations,
 } from "@/components/common/language-context"
+import { StatusBadge } from "@/components/common/status-badge"
 import { getAdminGroomingServices, type GroomingService } from "@/api/grooming-services"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -436,20 +436,20 @@ export default function GroomingSchedulePage() {
               onClick={() => selectBookingDate(date)}
               className={`min-w-0 rounded-lg border px-1.5 py-3 text-center transition-colors sm:px-3 ${
                 bookingDate === date
-                  ? "border-[#fb4b1f] bg-orange-500/10 ring-1 ring-[#fb4b1f]"
+                  ? "border-brand bg-brand-blush ring-1 ring-brand"
                   : isOpen
-                    ? "border-emerald-500/50 bg-emerald-500/5 hover:bg-emerald-500/10"
+                    ? "border-ink-leaf/60 bg-tint-leaf hover:bg-tint-leaf"
                     : "border-border bg-background hover:bg-muted/50"
               }`}
             >
               {isToday && (
-                <span className="block text-[10px] font-semibold text-[#fb4b1f] sm:text-xs">
+                <span className="block text-[10px] font-semibold text-primary sm:text-xs">
                   {t("Today")}
                 </span>
               )}
               <span className="block truncate text-xs font-semibold sm:text-sm">{label}</span>
               <span className={`mt-1 block truncate text-[10px] sm:text-xs ${
-                isOpen ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground"
+                isOpen ? "text-ink-leaf " : "text-muted-foreground"
               }`}>
                 {t(isOpen ? "Open" : "Closed")}
               </span>
@@ -470,16 +470,16 @@ export default function GroomingSchedulePage() {
                 <CardTitle className="text-base">{t("Booking day")}</CardTitle>
                 <p className="mt-1 text-sm text-muted-foreground">{selectedBranch.name} · {bookingDate}</p>
               </div>
-              <Badge variant={schedule.is_open ? "default" : "secondary"}>
+              <StatusBadge status={schedule.is_open ? "open" : "closed"}>
                 {t(schedule.is_open ? "Open for bookings" : "Closed by default")}
-              </Badge>
+              </StatusBadge>
             </CardHeader>
             <CardContent className="flex items-center gap-3">
               <Button
                 type="button"
                 disabled={savingDay || loadingSchedule}
                 variant={schedule.is_open ? "outline" : "default"}
-                className={schedule.is_open ? "" : "bg-orange-500 text-white hover:bg-orange-600"}
+                className={schedule.is_open ? "" : "bg-primary text-background hover:bg-primary"}
                 onClick={() => void changeDayOpen(!schedule.is_open)}
               >
                 {t(schedule.is_open ? "Close this day" : "Open this day")}
@@ -515,9 +515,9 @@ export default function GroomingSchedulePage() {
                       <div key={slot.id} className="min-w-0 rounded-lg border border-border p-3">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="font-semibold">{slot.service_name}</p>
-                          <Badge variant={edit.is_enabled ? "default" : "secondary"}>
+                          <StatusBadge status={edit.is_enabled ? "open" : "locked"}>
                             {t(edit.is_enabled ? "Accepting bookings" : "Locked")}
-                          </Badge>
+                          </StatusBadge>
                         </div>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {t("Booked / capacity")}: {slot.booked_count} / {slot.capacity}
@@ -539,7 +539,7 @@ export default function GroomingSchedulePage() {
                           <Button
                             type="button"
                             variant={edit.is_enabled ? "outline" : "default"}
-                            className={edit.is_enabled ? "" : "bg-orange-500 text-white hover:bg-orange-600"}
+                            className={edit.is_enabled ? "" : "bg-primary text-background hover:bg-primary"}
                             disabled={!schedule.is_open || savingSlot}
                             onClick={() => void saveSlot(slot.id, { is_enabled: !edit.is_enabled })}
                           >

@@ -78,7 +78,7 @@ def make_slot(
   branch = GroomingBranch(
     id=uuid4(),
     name="Real Branch",
-    address="1 Main Street",
+    address="1 Main Street, Phường Sài Gòn, Thành phố Hồ Chí Minh",
     phone="",
     is_active=True,
   )
@@ -237,7 +237,7 @@ def test_admin_branch_page_returns_total_and_ordered_rows(db_session: Session) -
   db_session.add(
     GroomingBranch(
       name="Another Branch",
-      address="2 Main Street",
+      address="2 Main Street, Phường Bến Thành, Thành phố Hồ Chí Minh",
       phone="",
       is_active=False,
     ),
@@ -290,7 +290,7 @@ def test_opening_day_creates_fixed_enabled_slots_for_active_service(
   branch = GroomingBranch(
     id=uuid4(),
     name="Fixed Schedule Branch",
-    address="1 Main Street",
+    address="1 Main Street, Phường Sài Gòn, Thành phố Hồ Chí Minh",
     phone="",
     is_active=True,
   )

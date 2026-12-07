@@ -9,6 +9,7 @@ import {
   Users,
 } from "lucide-react"
 import { Link, NavLink, useLocation } from "react-router-dom"
+import { SenBoxLogo } from "@/components/common/senbox-logo"
 import {
   useTranslations,
   type PageTranslations,
@@ -126,10 +127,10 @@ export default function AdminSidebar({ activeSection }: AdminSidebarProps) {
   const showProductSections = ["/admin/inventory", "/admin/products", "/admin/boxes", "/admin/categories"]
     .some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
   return (
-    <aside className="flex w-full shrink-0 flex-col bg-[#1e2b30] text-white md:min-h-screen md:w-[215px]">
+    <aside className="flex w-full shrink-0 flex-col bg-brand-ink text-white md:min-h-screen md:w-[215px]">
       <Link to="/admin" className="px-5 py-4">
-        <span className="block text-xl font-bold tracking-tight">SenBox</span>
-        <span className="block text-[10px] uppercase tracking-wide text-slate-400">{t("Admin")}</span>
+        <SenBoxLogo tone="light" className="text-xl" />
+        <span className="mt-1 block pl-[1.9rem] text-[10px] uppercase tracking-wide text-white/55">{t("Admin")}</span>
       </Link>
 
       <nav
@@ -176,8 +177,8 @@ export default function AdminSidebar({ activeSection }: AdminSidebarProps) {
                     hasChildren ? "md:w-full" : ""
                   } ${
                     selected
-                      ? "bg-[#fb4b1f] font-semibold text-white"
-                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                      ? "bg-primary font-semibold text-primary-foreground"
+                      : "text-white/70 hover:bg-white/10 hover:text-white"
                   }`
                 }}
               >
@@ -193,8 +194,8 @@ export default function AdminSidebar({ activeSection }: AdminSidebarProps) {
                       to={section.href}
                       className={({ isActive }) => `flex shrink-0 items-center rounded-md px-3 py-2 text-xs transition-colors md:w-full ${
                         isActive
-                          ? "bg-[#fb4b1f] font-semibold text-white"
-                          : "text-slate-300 hover:bg-white/10 hover:text-white"
+                          ? "bg-primary font-semibold text-primary-foreground"
+                          : "text-white/70 hover:bg-white/10 hover:text-white"
                       }`}
                     >
                       {t(section.label)}
@@ -211,8 +212,8 @@ export default function AdminSidebar({ activeSection }: AdminSidebarProps) {
                       end
                       className={({ isActive }) => `flex shrink-0 items-center rounded-md px-3 py-2 text-xs transition-colors md:w-full ${
                         isActive
-                          ? "bg-[#fb4b1f] font-semibold text-white"
-                          : "text-slate-300 hover:bg-white/10 hover:text-white"
+                          ? "bg-primary font-semibold text-primary-foreground"
+                          : "text-white/70 hover:bg-white/10 hover:text-white"
                       }`}
                     >
                       {t(section.label)}
@@ -230,8 +231,8 @@ export default function AdminSidebar({ activeSection }: AdminSidebarProps) {
                         end
                         className={({ isActive }) => `flex shrink-0 items-center rounded-md px-3 py-2 text-xs transition-colors md:w-full ${
                           isActive
-                            ? "bg-[#fb4b1f] font-semibold text-white"
-                            : "text-slate-300 hover:bg-white/10 hover:text-white"
+                            ? "bg-primary font-semibold text-primary-foreground"
+                            : "text-white/70 hover:bg-white/10 hover:text-white"
                         }`}
                       >
                         {t(section.label)}
@@ -249,8 +250,8 @@ export default function AdminSidebar({ activeSection }: AdminSidebarProps) {
                       end
                       className={({ isActive }) => `flex shrink-0 items-center rounded-md px-3 py-2 text-xs transition-colors md:w-full ${
                         isActive
-                          ? "bg-[#fb4b1f] font-semibold text-white"
-                          : "text-slate-300 hover:bg-white/10 hover:text-white"
+                          ? "bg-primary font-semibold text-primary-foreground"
+                          : "text-white/70 hover:bg-white/10 hover:text-white"
                       }`}
                     >
                       {t(section.label)}
@@ -267,8 +268,8 @@ export default function AdminSidebar({ activeSection }: AdminSidebarProps) {
                       end
                       className={({ isActive }) => `flex shrink-0 items-center rounded-md px-3 py-2 text-xs transition-colors md:w-full ${
                         isActive
-                          ? "bg-[#fb4b1f] font-semibold text-white"
-                          : "text-slate-300 hover:bg-white/10 hover:text-white"
+                          ? "bg-primary font-semibold text-primary-foreground"
+                          : "text-white/70 hover:bg-white/10 hover:text-white"
                       }`}
                     >
                       {t(section.label)}
@@ -281,7 +282,7 @@ export default function AdminSidebar({ activeSection }: AdminSidebarProps) {
         })}
       </nav>
 
-      <div className="hidden px-5 py-5 text-xs text-slate-400 md:block">
+      <div className="hidden px-5 py-5 text-xs text-white/55 md:block">
         <p>{t("Signed in as")}</p>
         <p className="mt-1 font-semibold text-white">{t("Admin · Operations")}</p>
       </div>

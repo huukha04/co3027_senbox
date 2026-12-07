@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.shared.sorting import SortDirection, sort_clauses
 from app.features.deliveries.models import ShippingCarrier
 from app.features.orders.models import Order
 from app.features.deliveries.schemas import (
@@ -116,7 +117,17 @@ class DeliveryRepository:
     offset: int,
     query: str = "",
     status_filter: str = "all",
+    sort_by: str = "created_at",
+    sort_dir: SortDirection = "desc",
   ) -> dict[str, object]:
+    sort_columns = {
+      "created_at": Order.created_at,
+      "order_code": Order.order_code,
+      "recipient": Order.recipient_name,
+      "status": Order.status,
+      "scheduled_delivery_at": Order.scheduled_delivery_at,
+      "amount": Order.amount_vnd,
+    }
     statement = select(Order).where(self._deliverable_orders())
     if query:
       search = f"%{query}%"
@@ -136,7 +147,12 @@ class DeliveryRepository:
     ) or 0
     orders = list(
       self.db.scalars(
-        statement.order_by(Order.created_at.desc(), Order.id.desc())
+        statement.order_by(*sort_clauses(
+          sort_columns.get(sort_by, Order.created_at),
+          sort_dir,
+          Order.created_at.desc(),
+          Order.id.desc(),
+        ))
         .options(selectinload(Order.details), selectinload(Order.payments))
         .offset(offset)
         .limit(limit),

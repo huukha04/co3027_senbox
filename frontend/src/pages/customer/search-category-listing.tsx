@@ -1,14 +1,19 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { getProductFilterOptions, listProducts, type Product, type ProductFilterOptions } from "@/api/products"
 import ProductCard from "@/components/common/product-card"
 import { useLanguage, useTranslations, type PageTranslations } from "@/components/common/language-context"
+import { breadcrumbJsonLd, useSeo } from "@/components/common/seo"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 const translations: PageTranslations = {
   en: {
+    "Shop pet supplies": "Shop pet supplies",
+    "Search results for \"{query}\"": "Search results for \"{query}\"",
+    "Authentic food, litter, toys, and care products for dogs and cats, delivered in Ho Chi Minh City.": "Authentic food, litter, toys, and care products for dogs and cats, delivered in Ho Chi Minh City.",
+    "Shop {category} for dogs and cats at SenBox: authentic products, clear prices, delivery in Ho Chi Minh City.": "Shop {category} for dogs and cats at SenBox: authentic products, clear prices, delivery in Ho Chi Minh City.",
     "Home / Shop": "Home / Shop",
     "Find your pet's essentials": "Find your pet's essentials",
     "Search products": "Search products",
@@ -18,6 +23,7 @@ const translations: PageTranslations = {
     Cats: "Cats",
     Category: "Category",
     "All categories": "All categories",
+    "{count} categories": "{count} categories",
     Brand: "Brand",
     "All brands": "All brands",
     "Price range": "Price range",
@@ -46,6 +52,10 @@ const translations: PageTranslations = {
     "Create a personalized box": "Create a personalized box",
   },
   vi: {
+    "Shop pet supplies": "Mua sắm đồ cho thú cưng",
+    "Search results for \"{query}\"": "Kết quả tìm kiếm cho \"{query}\"",
+    "Authentic food, litter, toys, and care products for dogs and cats, delivered in Ho Chi Minh City.": "Thức ăn, cát vệ sinh, đồ chơi và sản phẩm chăm sóc chính hãng cho chó mèo, giao tại TP. Hồ Chí Minh.",
+    "Shop {category} for dogs and cats at SenBox: authentic products, clear prices, delivery in Ho Chi Minh City.": "Mua {category} cho chó mèo tại SenBox: hàng chính hãng, giá rõ ràng, giao tại TP. Hồ Chí Minh.",
     "Home / Shop": "Trang chủ / Cửa hàng",
     "Find your pet's essentials": "Tìm sản phẩm thiết yếu cho thú cưng",
     "Search products": "Tìm sản phẩm",
@@ -55,6 +65,7 @@ const translations: PageTranslations = {
     Cats: "Mèo",
     Category: "Danh mục",
     "All categories": "Tất cả danh mục",
+    "{count} categories": "{count} danh mục",
     Brand: "Thương hiệu",
     "All brands": "Tất cả thương hiệu",
     "Price range": "Khoảng giá (₫)",
@@ -112,18 +123,39 @@ export default function SearchCategoryListingPage() {
   const requestIdRef = useRef(0)
   const query = searchParams.get("q") ?? ""
   const species = searchParams.get("species") ?? ""
-  const category = searchParams.get("category") ?? categorySlug ?? ""
+  const categories = useMemo(() => {
+    const values = searchParams.getAll("category").filter(Boolean)
+    return values.length > 0 ? values : categorySlug ? [categorySlug] : []
+  }, [categorySlug, searchParams])
+  const category = categories.length === 1 ? categories[0] : ""
   const brand = searchParams.get("brand") ?? ""
   const minPrice = searchParams.get("min_price") ?? ""
   const maxPrice = searchParams.get("max_price") ?? ""
   const inStock = searchParams.get("in_stock") === "true"
+  const seoTitle = query
+    ? t("Search results for \"{query}\"", { query })
+    : category || t("Shop pet supplies")
+  useSeo({
+    title: seoTitle,
+    description: category
+      ? t("Shop {category} for dogs and cats at SenBox: authentic products, clear prices, delivery in Ho Chi Minh City.", { category })
+      : t("Authentic food, litter, toys, and care products for dogs and cats, delivered in Ho Chi Minh City."),
+    path: categorySlug ? `/category/${encodeURIComponent(categorySlug)}` : "/products",
+    // Search and filter combinations are crawlable but not indexed, to avoid near-duplicate pages.
+    noindex: Boolean(query || species || brand || minPrice || maxPrice || inStock || categories.length > 1 || (category && !categorySlug)),
+    jsonLd: breadcrumbJsonLd([
+      { name: "SenBox", path: "/" },
+      { name: t("Shop pet supplies"), path: "/products" },
+      ...(categorySlug ? [{ name: category, path: `/category/${encodeURIComponent(categorySlug)}` }] : []),
+    ]),
+  })
   const sortParam = searchParams.get("sort")
   const sort = sortParam === "price_asc" || sortParam === "price_desc" || sortParam === "newest"
     ? sortParam
     : "name"
   const catalogKey = JSON.stringify([
     query,
-    category,
+    categories,
     species,
     brand,
     minPrice,
@@ -167,7 +199,7 @@ export default function SearchCategoryListingPage() {
 
     void listProducts({
       q: query,
-      category,
+      category: categories,
       species,
       brand,
       min_price: minPrice ? Number(minPrice) : undefined,
@@ -202,7 +234,7 @@ export default function SearchCategoryListingPage() {
     return () => {
       cancelled = true
     }
-  }, [brand, catalogKey, category, inStock, language, loadErrorMessage, maxPrice, minPrice, query, sort, species])
+  }, [brand, catalogKey, categories, inStock, language, loadErrorMessage, maxPrice, minPrice, query, sort, species])
 
   const loadMoreProducts = useCallback(async (retry = false) => {
     if (
@@ -220,7 +252,7 @@ export default function SearchCategoryListingPage() {
     try {
       const nextPage = await listProducts({
         q: query,
-        category,
+        category: categories,
         species,
         brand,
         min_price: minPrice ? Number(minPrice) : undefined,
@@ -251,7 +283,7 @@ export default function SearchCategoryListingPage() {
         setLoadingMoreKey(null)
       }
     }
-  }, [brand, catalogKey, category, currentCatalog, inStock, loading, maxPrice, minPrice, query, sort, species])
+  }, [brand, catalogKey, categories, currentCatalog, inStock, loading, maxPrice, minPrice, query, sort, species])
 
   useEffect(() => {
     const sentinel = sentinelRef.current
@@ -320,7 +352,7 @@ export default function SearchCategoryListingPage() {
           }}
         >
           <Input name="q" type="search" defaultValue={query} placeholder={t("Search products")} />
-          <Button type="submit" className="rounded-none bg-[#fb4b1f] text-white hover:bg-[#e64018]">{t("Search")}</Button>
+          <Button type="submit" className="bg-primary text-primary-foreground hover:bg-primary/90">{t("Search")}</Button>
         </form>
       </div>
 
@@ -331,11 +363,13 @@ export default function SearchCategoryListingPage() {
             <Select value={category || "all"} onValueChange={(value) => {
               if (value !== null) setFilters({ category: value === "all" ? "" : value })
             }}>
-              <SelectTrigger className="w-full bg-background">
+              <SelectTrigger className="w-full bg-card">
                 <SelectValue>
-                  {category
-                    ? filterOptions?.categories.find((value) => value === category) ?? category
-                    : t("All categories")}
+                  {categories.length > 1
+                    ? t("{count} categories", { count: categories.length })
+                    : category
+                      ? filterOptions?.categories.find((value) => value === category) ?? category
+                      : t("All categories")}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -350,7 +384,7 @@ export default function SearchCategoryListingPage() {
             <Select value={brand || "all"} onValueChange={(value) => {
               if (value !== null) setFilters({ brand: value === "all" ? "" : value })
             }}>
-              <SelectTrigger className="w-full bg-background">
+              <SelectTrigger className="w-full bg-card">
                 <SelectValue>
                   {brand
                     ? filterOptions?.brands.find((value) => value === brand) ?? brand
@@ -371,7 +405,7 @@ export default function SearchCategoryListingPage() {
                 setFilters({ sort: value === "name" ? "" : value })
               }
             }}>
-              <SelectTrigger className="w-full bg-background">
+              <SelectTrigger className="w-full bg-card">
                 <SelectValue>{t(sort === "price_asc"
                   ? "Price: low to high"
                   : sort === "price_desc"
@@ -394,7 +428,7 @@ export default function SearchCategoryListingPage() {
               type="checkbox"
               checked={inStock}
               onChange={(event) => setFilters({ in_stock: event.target.checked ? "true" : "" })}
-              className="size-4 accent-[#fb4b1f]"
+              className="size-4 accent-primary"
             />
             {t("In stock only")}
           </label>
@@ -431,12 +465,12 @@ export default function SearchCategoryListingPage() {
                 variant={species === value ? "default" : "outline"}
                 aria-pressed={species === value}
                 onClick={() => setFilters({ species: value })}
-                className={species === value ? "rounded-lg bg-[#fb4b1f] text-white hover:bg-[#e64018]" : "rounded-lg"}
+                className={species === value ? "rounded-lg bg-primary text-primary-foreground hover:bg-primary/90" : "rounded-lg"}
               >
                 {t(label)}
               </Button>
             ))}
-            {(query || category || species || brand || minPrice || maxPrice || inStock || sort !== "name") && (
+            {(query || categories.length > 0 || species || brand || minPrice || maxPrice || inStock || sort !== "name") && (
               <Button type="button" variant="link" onClick={clearFilters}>
                 {t("Clear filters")}
               </Button>
@@ -463,7 +497,7 @@ export default function SearchCategoryListingPage() {
       ) : products.length === 0 ? (
         <div className="mt-8 border border-dashed border-border p-10 text-center">
           <p className="text-sm text-muted-foreground">{t("No products match these filters.")}</p>
-          <Button render={<Link to="/pet-box" />} variant="link" className="mt-2 text-[#fb4b1f]">
+          <Button render={<Link to="/pet-box" />} variant="link" className="mt-2 text-primary">
             {t("Create a personalized box")}
           </Button>
         </div>

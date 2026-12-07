@@ -87,7 +87,7 @@ def test_sends_grooming_booking_email(
   html_body = messages[0].get_body(preferencelist=("html",))
   assert html_body is not None
   html_content = html_body.get_content()
-  assert "background: #f1f5f9" in html_content
+  assert "background:#FFF4EE" in html_content
   assert "SenBox" in html_content
   if event == "cancelled":
     assert "Lý do hủy: Staff unavailable" in plain_body.get_content()

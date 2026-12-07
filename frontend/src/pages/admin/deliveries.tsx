@@ -11,7 +11,9 @@ import {
   type ShippingCarrier,
 } from "@/api/admin-deliveries"
 import { useLanguage, useTranslations, type PageTranslations } from "@/components/common/language-context"
-import { Badge } from "@/components/ui/badge"
+import { SortableHead, type SortState } from "@/components/common/sortable-head"
+import type { DeliverySortKey } from "@/api/admin-deliveries"
+import { StatusBadge } from "@/components/common/status-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -179,14 +181,6 @@ const statusLabels: Record<DeliveryStatus, string> = {
   DELIVERED: "Received",
 }
 
-const statusClasses: Record<DeliveryStatus, string> = {
-  CONFIRMED: "border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-200",
-  PACKING: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200",
-  SHIPPING: "border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-900 dark:bg-violet-950/50 dark:text-violet-200",
-  DELIVERY_FAILED: "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200",
-  DELIVERED: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200",
-}
-
 const actionLabels: Partial<Record<DeliveryStatus, string>> = {
   CONFIRMED: "Confirm packed",
   PACKING: "Hand over to carrier",
@@ -254,6 +248,7 @@ export default function DeliveriesPage() {
   const [searchInput, setSearchInput] = useState("")
   const [search, setSearch] = useState("")
   const [offset, setOffset] = useState(0)
+  const [sort, setSort] = useState<SortState<DeliverySortKey>>({ by: "created_at", dir: "desc" })
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [savingId, setSavingId] = useState("")
@@ -273,6 +268,8 @@ export default function DeliveriesPage() {
       offset,
       q: search,
       status_filter: statusFilter,
+      sort_by: sort.by,
+      sort_dir: sort.dir,
     })
       .then((result) => {
         if (!active) return
@@ -289,7 +286,13 @@ export default function DeliveriesPage() {
     return () => {
       active = false
     }
-  }, [language, listRefresh, offset, search, statusFilter])
+  }, [language, listRefresh, offset, search, sort, statusFilter])
+
+  function changeSort(next: SortState<DeliverySortKey>) {
+    setLoading(true)
+    setOffset(0)
+    setSort(next)
+  }
 
   useEffect(() => {
     let active = true
@@ -481,25 +484,25 @@ export default function DeliveriesPage() {
 
       {summaryError && <p role="alert" className="text-sm text-destructive">{t(summaryError)}</p>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-sky-200 bg-sky-50/70 shadow-none dark:border-sky-900 dark:bg-sky-950/30">
+        <Card className="border-ink-sky/30 bg-tint-sky shadow-none ">
           <CardContent className="flex items-center justify-between p-4">
             <span className="text-sm font-medium">{t("Processing")}</span>
             <span className="text-2xl font-semibold tabular-nums">{summary?.processing ?? "—"}</span>
           </CardContent>
         </Card>
-        <Card className="border-amber-200 bg-amber-50/70 shadow-none dark:border-amber-900 dark:bg-amber-950/30">
+        <Card className="border-ink-sun/30 bg-tint-sun shadow-none ">
           <CardContent className="flex items-center justify-between p-4">
             <span className="text-sm font-medium">{t("Due today")}</span>
             <span className="text-2xl font-semibold tabular-nums">{summary?.due ?? "—"}</span>
           </CardContent>
         </Card>
-        <Card className="border-rose-200 bg-rose-50/70 shadow-none dark:border-rose-900 dark:bg-rose-950/30">
+        <Card className="border-destructive/30 bg-destructive/10 shadow-none ">
           <CardContent className="flex items-center justify-between p-4">
             <span className="text-sm font-medium">{t("Delivery failed")}</span>
             <span className="text-2xl font-semibold tabular-nums">{summary?.failed ?? "—"}</span>
           </CardContent>
         </Card>
-        <Card className="border-rose-200 bg-rose-50/70 shadow-none dark:border-rose-900 dark:bg-rose-950/30">
+        <Card className="border-destructive/30 bg-destructive/10 shadow-none ">
           <CardContent className="flex items-center justify-between p-4">
             <span className="text-sm font-medium">{t("Overdue")}</span>
             <span className="text-2xl font-semibold tabular-nums">{summary?.overdue ?? "—"}</span>
@@ -515,7 +518,7 @@ export default function DeliveriesPage() {
               onChange={(event) => setSearchInput(event.target.value)}
               placeholder={t("Search order, recipient, phone, or address")}
               aria-label={t("Search order, recipient, phone, or address")}
-              className="h-10 min-w-0 flex-1 rounded-none"
+              className="h-10 min-w-0 flex-1"
             />
             <Button className="h-10 shrink-0" type="submit">{t("Search")}</Button>
           </form>
@@ -528,7 +531,7 @@ export default function DeliveriesPage() {
               setStatusFilter(event.target.value as DeliveryStatus | "all")
             }}
             aria-label={t("All statuses")}
-            className="h-10 w-full shrink-0 rounded-none border border-input bg-background px-3 text-sm text-foreground sm:w-auto"
+            className="h-10 w-full shrink-0 border border-input bg-background px-3 text-sm text-foreground sm:w-auto"
           >
             <option value="all">{t("All statuses")}</option>
             {(Object.keys(statusLabels) as DeliveryStatus[]).map((status) => (
@@ -540,7 +543,7 @@ export default function DeliveriesPage() {
 
       {error && !handoverOrder && !createWaybillDialogOpen && !failureOrder && <p role="alert" className="text-sm text-destructive">{t(error)}</p>}
       {carrierError && !handoverOrder && !createWaybillDialogOpen && <p role="alert" className="text-sm text-destructive">{t(carrierError)}</p>}
-      {notice && !handoverOrder && !createWaybillDialogOpen && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{notice}</p>}
+      {notice && !handoverOrder && !createWaybillDialogOpen && <p role="status" className="text-sm text-ink-leaf ">{notice}</p>}
 
       {loading ? (
         <p className="py-8 text-center text-sm text-muted-foreground">{t("Loading deliveries...")}</p>
@@ -552,10 +555,10 @@ export default function DeliveriesPage() {
             <Table className="min-w-[680px]">
               <TableHeader className="bg-muted/50">
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>{t("Order")}</TableHead>
-                  <TableHead>{t("Recipient")}</TableHead>
-                  <TableHead>{t("Status")}</TableHead>
-                  <TableHead>{t("Deliver by")}</TableHead>
+                  <SortableHead label={t("Order")} sortKey="order_code" sort={sort} onSort={changeSort} />
+                  <SortableHead label={t("Recipient")} sortKey="recipient" sort={sort} onSort={changeSort} />
+                  <SortableHead label={t("Status")} sortKey="status" sort={sort} onSort={changeSort} />
+                  <SortableHead label={t("Deliver by")} sortKey="scheduled_delivery_at" sort={sort} onSort={changeSort} />
                   <TableHead className="text-right">{t("Action")}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -588,9 +591,9 @@ export default function DeliveriesPage() {
                         <p className="mt-0.5 text-xs text-muted-foreground">{order.recipient_phone ?? "—"}</p>
                       </TableCell>
                       <TableCell>
-                        <Badge className={statusClasses[order.status]}>
+                        <StatusBadge status={order.status}>
                           {t(statusLabels[order.status])}
-                        </Badge>
+                        </StatusBadge>
                         {order.delivery_failure_reason && (
                           <p className="mt-1 max-w-56 text-xs text-destructive">
                             {order.delivery_failure_reason}

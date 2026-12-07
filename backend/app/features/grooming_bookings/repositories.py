@@ -1,9 +1,10 @@
 from datetime import date, datetime, time, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
+from app.shared.sorting import SortDirection, sort_clauses
 from app.core.database.mixins import utc_now
 from app.features.auth.models import User
 from app.features.customer_profiles.models import CustomerProfile
@@ -109,8 +110,16 @@ class GroomingBookingRepository:
     branch = self._find_branch(branch_id)
     if branch is None:
       return None
+    previous_name = branch.name
     for field, value in payload.model_dump().items():
       setattr(branch, field, value)
+    if branch.name != previous_name:
+      # Bookings keep a name snapshot for display; keep it in step with a renamed branch.
+      self.db.execute(
+        update(GroomingBooking)
+        .where(GroomingBooking.branch_id == branch.id)
+        .values(branch_name=branch.name),
+      )
     self.db.commit()
     self.db.refresh(branch)
     return branch
@@ -458,7 +467,18 @@ class GroomingBookingRepository:
     offset: int,
     status: str | None = None,
     search: str | None = None,
+    sort_by: str = "appointment",
+    sort_dir: SortDirection = "desc",
   ) -> dict[str, object]:
+    sort_columns = {
+      "appointment": (GroomingBooking.booking_date, GroomingBooking.starts_at),
+      "customer": GroomingBooking.customer_name,
+      "pet": GroomingBooking.pet_name,
+      "service": GroomingBooking.service_name,
+      "branch": GroomingBooking.branch_name,
+      "status": GroomingBooking.status,
+      "created_at": GroomingBooking.created_at,
+    }
     statement = select(GroomingBooking)
     count_statement = select(func.count()).select_from(GroomingBooking)
     filters = []
@@ -482,12 +502,14 @@ class GroomingBookingRepository:
     total = self.db.scalar(count_statement) or 0
     items = list(
       self.db.scalars(
-        statement.order_by(
+        statement.order_by(*sort_clauses(
+          sort_columns.get(sort_by, sort_columns["appointment"]),
+          sort_dir,
           GroomingBooking.booking_date.desc(),
           GroomingBooking.starts_at.desc(),
           GroomingBooking.created_at.desc(),
           GroomingBooking.id.desc(),
-        )
+        ))
         .offset(offset)
         .limit(limit),
       ),

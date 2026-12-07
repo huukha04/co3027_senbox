@@ -15,7 +15,9 @@ import {
   type PageTranslations,
   type TranslationKey,
 } from "@/components/common/language-context"
-import { Badge } from "@/components/ui/badge"
+import { SortableHead, type SortState } from "@/components/common/sortable-head"
+import type { AdminGroomingBookingSortKey } from "@/api/grooming-bookings"
+import { StatusBadge } from "@/components/common/status-badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -128,13 +130,6 @@ const translations: PageTranslations = {
 type BookingStatus = GroomingBookingStatus
 type BookingFilter = "all" | BookingStatus
 
-const statusStyles: Record<BookingStatus, string> = {
-  pending: "border-transparent bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
-  accepted: "border-transparent bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
-  completed: "border-transparent bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
-  cancelled: "border-transparent bg-muted text-muted-foreground",
-}
-
 type BookingAction = {
   status: BookingStatus
   label: TranslationKey
@@ -161,6 +156,7 @@ export default function GroomingBookingsPage() {
   const [bookings, setBookings] = useState<GroomingBooking[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(0)
+  const [sort, setSort] = useState<SortState<AdminGroomingBookingSortKey>>({ by: "appointment", dir: "desc" })
   const [refresh, setRefresh] = useState(0)
   const [counts, setCounts] = useState<Record<BookingFilter, number>>({
     all: 0,
@@ -185,6 +181,7 @@ export default function GroomingBookingsPage() {
       page * PAGE_SIZE,
       activeFilter === "all" ? undefined : activeFilter,
       search || undefined,
+      { sort_by: sort.by, sort_dir: sort.dir },
     )
       .then((result) => {
         if (!cancelled) {
@@ -209,7 +206,13 @@ export default function GroomingBookingsPage() {
     return () => {
       cancelled = true
     }
-  }, [activeFilter, language, page, refresh, search])
+  }, [activeFilter, language, page, refresh, search, sort])
+
+  function changeSort(next: SortState<AdminGroomingBookingSortKey>) {
+    setLoading(true)
+    setPage(0)
+    setSort(next)
+  }
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -361,7 +364,7 @@ export default function GroomingBookingsPage() {
                 setPage(0)
                 setActiveFilter(value)
               }}
-              className={activeFilter === value ? "bg-orange-500 text-white hover:bg-orange-600" : "bg-card"}
+              className={activeFilter === value ? "bg-primary text-background hover:bg-primary" : "bg-card"}
               aria-pressed={activeFilter === value}
             >
               {t(label)} · {counts[value]}
@@ -373,12 +376,12 @@ export default function GroomingBookingsPage() {
           <Table>
             <TableHeader className="bg-muted/50">
               <TableRow className="hover:bg-transparent">
-                <TableHead>{t("Booking")}</TableHead>
-                <TableHead>{t("Customer / Pet")}</TableHead>
-                <TableHead>{t("Service")}</TableHead>
-                <TableHead>{t("Branch")}</TableHead>
-                <TableHead>{t("Time")}</TableHead>
-                <TableHead>{t("Status")}</TableHead>
+                <SortableHead label={t("Booking")} sortKey="created_at" sort={sort} onSort={changeSort} firstDir="desc" />
+                <SortableHead label={t("Customer / Pet")} sortKey="customer" sort={sort} onSort={changeSort} />
+                <SortableHead label={t("Service")} sortKey="service" sort={sort} onSort={changeSort} />
+                <SortableHead label={t("Branch")} sortKey="branch" sort={sort} onSort={changeSort} />
+                <SortableHead label={t("Time")} sortKey="appointment" sort={sort} onSort={changeSort} />
+                <SortableHead label={t("Status")} sortKey="status" sort={sort} onSort={changeSort} />
                 <TableHead>{t("Actions")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -395,9 +398,9 @@ export default function GroomingBookingsPage() {
                   <TableCell className="text-muted-foreground">{booking.branch_name}</TableCell>
                   <TableCell className="text-muted-foreground">{booking.booking_date} · {booking.starts_at.slice(0, 5)}</TableCell>
                   <TableCell>
-                    <Badge className={statusStyles[booking.status] ?? statusStyles.pending}>
+                    <StatusBadge status={booking.status}>
                       {t(statusLabels[booking.status] ?? "Booked")}
-                    </Badge>
+                    </StatusBadge>
                   </TableCell>
                   <TableCell className="min-w-52">
                     <div className="flex flex-wrap gap-2">

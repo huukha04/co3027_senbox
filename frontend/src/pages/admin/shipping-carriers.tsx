@@ -11,7 +11,7 @@ import {
   useTranslations,
   type PageTranslations,
 } from "@/components/common/language-context"
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/common/status-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -159,7 +159,7 @@ export default function ShippingCarriersPage() {
       </Card>
 
       {error && <p role="alert" className="text-sm text-destructive">{t(error)}</p>}
-      {notice && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{notice}</p>}
+      {notice && <p role="status" className="text-sm text-ink-leaf ">{notice}</p>}
 
       <Card>
         <CardContent className="divide-y divide-border p-0">
@@ -171,12 +171,9 @@ export default function ShippingCarriersPage() {
             <div key={carrier.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
               <div className="flex items-center gap-3">
                 <span className="font-medium">{carrier.name}</span>
-                <Badge className={carrier.is_active
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200"
-                  : "border-border bg-muted text-muted-foreground"}
-                >
+                <StatusBadge status={carrier.is_active ? "active" : "inactive"}>
                   {t(carrier.is_active ? "Active" : "Inactive")}
-                </Badge>
+                </StatusBadge>
               </div>
               <Button
                 type="button"

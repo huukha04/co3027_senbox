@@ -3,6 +3,7 @@ from uuid import UUID
 from sqlalchemy import and_, case, func, select
 from sqlalchemy.orm import Session
 
+from app.shared.sorting import SortDirection, sort_clauses
 from app.features.admins.models import Admin
 from app.features.inventory.errors import InventoryAdjustmentError
 from app.features.inventory.models import InventoryMovement
@@ -25,8 +26,17 @@ class InventoryRepository:
     query: str = "",
     stock_filter: str = "all",
     low_stock_threshold: int = 10,
+    sort_by: str = "name",
+    sort_dir: SortDirection = "asc",
   ) -> dict[str, object]:
     available = Product.stock_quantity - Product.reserved_quantity
+    sort_columns = {
+      "name": Product.name,
+      "category": Product.category,
+      "on_hand": Product.stock_quantity,
+      "reserved": Product.reserved_quantity,
+      "available": available,
+    }
     active_products = Product.deleted_at.is_(None)
     if query:
       search = f"%{query}%"
@@ -74,7 +84,12 @@ class InventoryRepository:
     ) or 0
     products = list(
       self.db.scalars(
-        statement.order_by(Product.name.asc(), Product.id.asc())
+        statement.order_by(*sort_clauses(
+          sort_columns.get(sort_by, Product.name),
+          sort_dir,
+          Product.name.asc(),
+          Product.id.asc(),
+        ))
         .offset(offset)
         .limit(limit),
       ),

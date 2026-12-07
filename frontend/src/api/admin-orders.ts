@@ -1,3 +1,4 @@
+import type { SortDirection } from "@/api/pagination"
 import axios from "axios"
 import axiosInstance from "@/api/axiosInstance"
 
@@ -46,7 +47,11 @@ export type AdminOrderQuery = {
   q?: string
   order_type_filter?: AdminOrderTypeFilter
   status_filter?: AdminOrderStatusFilter
+  sort_by?: AdminOrderSortKey
+  sort_dir?: SortDirection
 }
+
+export type AdminOrderSortKey = "created_at" | "order_code" | "customer" | "type" | "status" | "amount"
 
 export async function getAdminOrders(
   query: AdminOrderQuery = {},

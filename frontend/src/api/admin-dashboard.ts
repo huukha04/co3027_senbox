@@ -37,6 +37,12 @@ export type DashboardGroomingSummary = {
   upcoming_7_days: number
 }
 
+export type DashboardScheduleGap = {
+  branch_id: string
+  branch_name: string
+  dates: string[]
+}
+
 export type AdminDashboardSummary = {
   generated_at: string
   today: string
@@ -48,6 +54,7 @@ export type AdminDashboardSummary = {
   failed_payments_7d: number
   active_subscriptions: number
   grooming_schedule_days_to_open: number
+  grooming_schedule_gaps: DashboardScheduleGap[]
   revenue_chart: DashboardRevenueDay[]
   deliveries: DeliverySummary
   inventory: InventorySummary

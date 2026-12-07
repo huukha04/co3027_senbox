@@ -9,6 +9,9 @@ import { useLanguage, useTranslations, type PageTranslations } from "@/component
 import { useCustomerAuth } from "@/components/common/customer-auth-context"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { isSupportedDeliveryAddress } from "@/api/vn-locations"
+import { VnAddressInput } from "@/components/common/vn-address-input"
 
 export type DeliveryAddressValue = {
   recipient_name: string
@@ -27,6 +30,7 @@ const translations: PageTranslations = {
     "Manage saved addresses": "Manage saved addresses",
     "Loading saved addresses...": "Loading saved addresses...",
     "No saved addresses yet.": "No saved addresses yet.",
+    "Outside the delivery area": "Outside the delivery area",
   },
   vi: {
     "Saved delivery address": "Địa chỉ giao hàng đã lưu",
@@ -38,6 +42,7 @@ const translations: PageTranslations = {
     "Manage saved addresses": "Quản lý địa chỉ đã lưu",
     "Loading saved addresses...": "Đang tải địa chỉ đã lưu...",
     "No saved addresses yet.": "Bạn chưa lưu địa chỉ nào.",
+    "Outside the delivery area": "Ngoài khu vực giao hàng",
   },
 }
 
@@ -57,6 +62,7 @@ export function DeliveryAddressFields({
   const [error, setError] = useState<unknown>(null)
   const editedDetailsRef = useRef(false)
   const visibleAddresses = user ? addresses : []
+  const selectedAddress = visibleAddresses.find((address) => address.id === selectedAddressId)
   const loading = Boolean(user && loadedUserId !== user.id)
 
   useEffect(() => {
@@ -67,8 +73,9 @@ export function DeliveryAddressFields({
         if (!active) return
         setAddresses(savedAddresses)
         setError(null)
-        const preferredAddress = savedAddresses.find((address) => address.is_default)
-          ?? savedAddresses[0]
+        const deliverable = savedAddresses.filter((address) => isSupportedDeliveryAddress(address.address))
+        const preferredAddress = deliverable.find((address) => address.is_default)
+          ?? deliverable[0]
         if (preferredAddress && !editedDetailsRef.current) {
           setSelectedAddressId(preferredAddress.id)
           onChange({
@@ -118,23 +125,39 @@ export function DeliveryAddressFields({
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 gap-4">
       {visibleAddresses.length > 0 && (
-        <label className="grid gap-1.5 text-sm font-medium">
+        <label className="grid min-w-0 gap-1.5 text-sm font-medium">
           {t("Saved delivery address")}
-          <select
-            value={selectedAddressId}
-            onChange={(event) => chooseAddress(event.target.value)}
-            className="h-10 w-full border border-input bg-background px-3 text-sm text-foreground"
-          >
-            <option value="">{t("Enter delivery details manually")}</option>
-            {visibleAddresses.map((address) => (
-              <option key={address.id} value={address.id}>
-                {address.recipient_name} · {address.address}
-                {address.is_default ? ` (${t("Default")})` : ""}
-              </option>
-            ))}
-          </select>
+          <Select value={selectedAddressId || "manual"} onValueChange={(next) => chooseAddress(next && next !== "manual" ? next : "")}>
+            <SelectTrigger className="h-10 w-full font-normal">
+              <SelectValue>
+                <span className="truncate">
+                  {selectedAddress
+                    ? `${selectedAddress.recipient_name} · ${selectedAddress.address}`
+                    : t("Enter delivery details manually")}
+                </span>
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="manual">{t("Enter delivery details manually")}</SelectItem>
+              {visibleAddresses.map((address) => {
+                const supported = isSupportedDeliveryAddress(address.address)
+                return (
+                  <SelectItem key={address.id} value={address.id} disabled={!supported}>
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate font-medium">
+                        {address.recipient_name}
+                        {address.is_default ? ` · ${t("Default")}` : ""}
+                      </span>
+                      <span className="truncate text-xs text-muted-foreground">{address.address}</span>
+                      {!supported && <span className="text-xs text-destructive">{t("Outside the delivery area")}</span>}
+                    </span>
+                  </SelectItem>
+                )
+              })}
+            </SelectContent>
+          </Select>
         </label>
       )}
       {loading && <p role="status" className="text-sm text-muted-foreground">{t("Loading saved addresses...")}</p>}
@@ -142,8 +165,8 @@ export function DeliveryAddressFields({
       {user && !loading && !error && visibleAddresses.length === 0 && (
         <p className="text-sm text-muted-foreground">{t("No saved addresses yet.")}</p>
       )}
-      <div className="grid gap-4">
-        <label className="grid gap-1.5 text-sm font-medium">
+      <div className="grid min-w-0 gap-4">
+        <label className="grid min-w-0 gap-1.5 text-sm font-medium">
           {t("Recipient name")}
           <Input
             autoComplete="name"
@@ -154,7 +177,7 @@ export function DeliveryAddressFields({
             onChange={(event) => updateField("recipient_name", event.target.value)}
           />
         </label>
-        <label className="grid gap-1.5 text-sm font-medium">
+        <label className="grid min-w-0 gap-1.5 text-sm font-medium">
           {t("Phone number")}
           <Input
             type="tel"
@@ -166,17 +189,14 @@ export function DeliveryAddressFields({
             onChange={(event) => updateField("recipient_phone", event.target.value)}
           />
         </label>
-        <label className="grid gap-1.5 text-sm font-medium">
-          {t("Shipping address")}
-          <Input
-            autoComplete="street-address"
-            minLength={5}
-            maxLength={1000}
-            required
+        <fieldset className="grid min-w-0 gap-2">
+          <legend className="mb-1.5 text-sm font-medium">{t("Shipping address")}</legend>
+          <VnAddressInput
+            idPrefix="delivery"
             value={value.shipping_address}
-            onChange={(event) => updateField("shipping_address", event.target.value)}
+            onChange={(address) => updateField("shipping_address", address)}
           />
-        </label>
+        </fieldset>
       </div>
       {user && (
         <Button

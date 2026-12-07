@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from "lucide-react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
+import groomingHero from "@/assets/grooming-hero.svg"
 import {
   cancelCustomerGroomingBooking,
   getCustomerAvailableDates,
@@ -60,9 +61,12 @@ import {
   type PageTranslations,
   type TranslationKey,
 } from "@/components/common/language-context"
+import { useSeo } from "@/components/common/seo"
 
 const translations: PageTranslations = {
   en: {
+    "Book pet grooming": "Book pet grooming",
+    "Book bathing, haircuts, and nail care for your dog or cat at a SenBox branch in Ho Chi Minh City, with clear prices and open time slots.": "Book bathing, haircuts, and nail care for your dog or cat at a SenBox branch in Ho Chi Minh City, with clear prices and open time slots.",
     "Home / Grooming / Book a service": "Home / Grooming / Book a service",
     "Book pet care services": "Book pet care services",
     "Choose a service and a real open appointment slot at your selected branch.": "Choose a service and a real open appointment slot at your selected branch.",
@@ -105,10 +109,10 @@ const translations: PageTranslations = {
     "Total price": "Total price",
     "Book appointment": "Book appointment and pay",
     "Review and confirm appointment": "Review and confirm appointment",
-    "Please review your appointment details before confirming.": "Review the appointment details, then continue to secure PayOS payment. Availability is checked again before the booking is saved.",
+    "Please review your appointment details before confirming.": "Review the appointment details, then continue to QR bank transfer payment. Availability is checked again before the booking is saved.",
     "Payment method": "Payment method",
-    "PayOS online payment": "PayOS online payment",
-    "Grooming appointments are paid online with PayOS.": "Grooming appointments are paid online with PayOS.",
+    "QR bank transfer": "QR bank transfer",
+    "Grooming appointments are paid by QR bank transfer.": "Grooming appointments are paid by QR bank transfer.",
     "Confirm booking": "Confirm and pay",
     "Back to edit": "Back to edit",
     "Cancel booking": "Cancel booking",
@@ -155,6 +159,8 @@ const translations: PageTranslations = {
     Retry: "Retry",
   },
   vi: {
+    "Book pet grooming": "Đặt lịch grooming cho thú cưng",
+    "Book bathing, haircuts, and nail care for your dog or cat at a SenBox branch in Ho Chi Minh City, with clear prices and open time slots.": "Đặt lịch tắm, cắt tỉa lông và cắt móng cho chó mèo tại chi nhánh SenBox ở TP. Hồ Chí Minh, giá rõ ràng và chọn khung giờ còn trống.",
     "Home / Grooming / Book a service": "Trang chủ / Chăm sóc thú cưng / Đặt dịch vụ",
     "Book pet care services": "Đặt dịch vụ chăm sóc thú cưng",
     "Choose a service and a real open appointment slot at your selected branch.": "Chọn dịch vụ và khung giờ thực sự còn trống tại chi nhánh.",
@@ -197,10 +203,10 @@ const translations: PageTranslations = {
     "Total price": "Tổng giá",
     "Book appointment": "Đặt lịch và thanh toán",
     "Review and confirm appointment": "Kiểm tra và xác nhận lịch hẹn",
-    "Please review your appointment details before confirming.": "Vui lòng kiểm tra thông tin lịch hẹn, sau đó tiếp tục thanh toán an toàn qua PayOS. Khung giờ sẽ được kiểm tra lại trước khi lưu lịch.",
+    "Please review your appointment details before confirming.": "Vui lòng kiểm tra thông tin lịch hẹn, sau đó tiếp tục thanh toán bằng chuyển khoản QR. Khung giờ sẽ được kiểm tra lại trước khi lưu lịch.",
     "Payment method": "Phương thức thanh toán",
-    "PayOS online payment": "Thanh toán trực tuyến qua PayOS",
-    "Grooming appointments are paid online with PayOS.": "Lịch chăm sóc thú cưng được thanh toán trực tuyến qua PayOS.",
+    "QR bank transfer": "Chuyển khoản QR",
+    "Grooming appointments are paid by QR bank transfer.": "Lịch chăm sóc thú cưng được thanh toán bằng chuyển khoản QR.",
     "Confirm booking": "Xác nhận thanh toán",
     "Back to edit": "Quay lại chỉnh sửa",
     "Cancel booking": "Hủy lịch",
@@ -272,7 +278,7 @@ function BookingSelect({
           if (nextValue) onChange(nextValue)
         }}
       >
-        <SelectTrigger className={`mt-2 h-11 w-full rounded-none border-foreground/25 bg-background px-3 text-sm font-medium normal-case text-foreground ${emphasized ? "border-[#fb4b1f]" : ""}`}>
+        <SelectTrigger className={`mt-2 h-11 w-full border-foreground/25 bg-background px-3 text-sm font-medium normal-case text-foreground ${emphasized ? "border-brand" : ""}`}>
           <SelectValue>{selectedLabel}</SelectValue>
         </SelectTrigger>
         <SelectContent>
@@ -303,6 +309,11 @@ export default function CustomerGroomingPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const t = useTranslations(translations)
+  useSeo({
+    title: t("Book pet grooming"),
+    description: t("Book bathing, haircuts, and nail care for your dog or cat at a SenBox branch in Ho Chi Minh City, with clear prices and open time slots."),
+    path: "/grooming/book",
+  })
   const [services, setServices] = useState<GroomingService[]>([])
   const [branches, setBranches] = useState<GroomingBranch[]>([])
   const [selectedServiceId, setSelectedServiceId] = useState("")
@@ -733,47 +744,43 @@ export default function CustomerGroomingPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl pb-12">
+    <div className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
       <p className="text-xs text-muted-foreground">{t("Home / Grooming / Book a service")}</p>
-      <div className="mt-3">
-        <h1 className="text-3xl font-bold tracking-tight">{t("Book pet care services")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("Choose a trusted care service, branch, and time that works for you and your pet.")}
-        </p>
-      </div>
 
-      <section className="mt-6 grid overflow-hidden bg-[#263238] text-white sm:grid-cols-[1.3fr_0.7fr]">
+      <section className="mt-3 grid overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-tint-leaf via-tint-sky to-tint-rose sm:grid-cols-[1.25fr_0.75fr]">
         <div className="flex flex-col justify-center p-6 sm:p-8">
-          <span className="text-xs font-semibold uppercase tracking-widest text-[#ff6844]">
+          <span className="w-fit rounded-full bg-card/80 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-ink-leaf">
             {t("SenBox Grooming")}
           </span>
-          <h2 className="mt-3 text-2xl font-semibold">{t("Professional care, less stress for your pet")}</h2>
-          <p className="mt-2 max-w-xl text-sm text-slate-300">
-            {t("Choose a service and a real open appointment slot at your selected branch.")}
+          <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl">{t("Professional care, less stress for your pet")}</h1>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-foreground/75">
+            {t("Choose a trusted care service, branch, and time that works for you and your pet.")}
           </p>
-          <a
-            href="#choose-service"
-            className="mt-5 inline-flex w-fit items-center gap-2 rounded-lg border border-[#fb4b1f] bg-white px-5 py-3 text-sm font-medium text-[#fb4b1f] transition hover:bg-orange-50"
-          >
-            {t("Explore services")} <Sparkles size={16} aria-hidden="true" />
-          </a>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <a
+              href="#choose-service"
+              className="inline-flex w-fit items-center gap-2 rounded-[10px] bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
+            >
+              {t("Explore services")} <Sparkles size={16} aria-hidden="true" />
+            </a>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground/70">
+              <Check className="size-4 text-ink-leaf" aria-hidden="true" />
+              {t("Gentle care, every visit")}
+            </span>
+          </div>
         </div>
-        <div
-          aria-hidden="true"
-          className="relative hidden min-h-48 items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_75%_35%,#dfb68f_0%,#8d7865_25%,transparent_26%),linear-gradient(120deg,#d9e3df,#aab8ad_45%,#75877b)] sm:flex"
-        >
-          <div className="absolute inset-y-0 left-0 w-1/3 bg-white/25 blur-2xl" />
-          <div className="rounded-full bg-white/30 p-8 text-6xl shadow-xl backdrop-blur-sm">🐕</div>
-          <span className="absolute bottom-4 right-5 rounded-full bg-white/85 px-3 py-1 text-xs font-medium text-slate-700">
-            {t("Gentle care, every visit")}
-          </span>
+        <div className="hidden items-center justify-center p-4 sm:flex">
+          <img src={groomingHero} alt="" className="h-44 w-full object-contain lg:h-52" />
         </div>
       </section>
 
-      <section id="choose-service" className="mt-8 scroll-mt-6">
+      <section id="choose-service" className="mt-6 scroll-mt-28 rounded-2xl border border-border bg-card p-5 sm:p-6">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <h2 className="text-xl font-semibold">{t("Choose a service")}</h2>
+            <h2 className="flex items-center gap-2 text-xl font-bold">
+              <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-tint-sky text-sm text-ink-sky">1</span>
+              {t("Choose a service")}
+            </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {t("Select one service to update duration, price, and available times.")}
             </p>
@@ -814,15 +821,15 @@ export default function CustomerGroomingPage() {
         )}
         <div
           ref={carouselRef}
-          className="mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-3"
+          className="mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth p-1 pb-3"
         >
           {services.map((item) => {
             const selected = item.id === selectedServiceId
             return (
               <Card
                 key={item.id}
-                className={`min-h-36 w-[min(85vw,300px)] shrink-0 snap-start p-4 transition hover:border-[#fb4b1f] ${
-                  selected ? "border-[#fb4b1f] bg-orange-50 dark:bg-orange-950/30" : "bg-card"
+                className={`relative min-h-36 w-[min(85vw,280px)] shrink-0 snap-start gap-0 rounded-2xl bg-card p-3 transition hover:shadow-md ${
+                  selected ? "border-brand shadow-md ring-2 ring-brand" : "border-border hover:border-brand/60"
                 }`}
               >
                 <button
@@ -832,9 +839,14 @@ export default function CustomerGroomingPage() {
                     setSelectedServiceId(item.id)
                     setNotice("")
                   }}
-                  className="w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fb4b1f]"
+                  className="w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 >
-                  <span className="block h-36 overflow-hidden rounded-sm bg-muted">
+                  {selected && (
+                    <span aria-hidden="true" className="absolute right-5 top-5 z-10 grid size-6 place-items-center rounded-full bg-brand text-white shadow">
+                      <Check className="size-4" strokeWidth={3} />
+                    </span>
+                  )}
+                  <span className="block h-36 overflow-hidden rounded-xl bg-tint-sky">
                     {item.image_url ? (
                       <img
                         src={item.image_url}
@@ -855,7 +867,7 @@ export default function CustomerGroomingPage() {
                       description: item.description,
                     })}
                   </span>
-                  <span className={`mt-2 block text-sm font-medium ${selected ? "text-[#fb4b1f]" : ""}`}>
+                  <span className="mt-2 inline-block rounded-full bg-tint-rose px-2.5 py-0.5 text-sm font-bold text-ink-rose">
                     {formatPrice(item.price_vnd, language)}
                   </span>
                 </button>
@@ -883,9 +895,12 @@ export default function CustomerGroomingPage() {
 
       {service ? (
       <div className="mt-6 grid items-start gap-5 lg:grid-cols-[1.8fr_0.95fr]">
-        <Card className="rounded-none bg-card p-5 shadow-none sm:p-6">
+        <Card className="rounded-2xl border-border bg-card p-5 shadow-none sm:p-6">
           <CardHeader className="p-0">
-            <CardTitle className="text-xl">{t("Appointment details")}</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-xl">
+              <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-tint-leaf text-sm text-ink-leaf">2</span>
+              {t("Appointment details")}
+            </CardTitle>
             <CardDescription>
               {t("Complete the fields below. Availability updates after choosing a branch and date.")}
             </CardDescription>
@@ -900,7 +915,7 @@ export default function CustomerGroomingPage() {
               ) : pets.length === 0 ? (
                 <div className="text-sm">
                   <p>{t("Add a pet before booking.")}</p>
-                  <Link to="/pet-profile/create" className="mt-1 inline-block font-medium text-[#fb4b1f] underline">
+                  <Link to="/pet-profile/create" className="mt-1 inline-block font-medium text-primary underline">
                     {t("Add pet")}
                   </Link>
                 </div>
@@ -966,7 +981,7 @@ export default function CustomerGroomingPage() {
             {availabilityLoading && (
               <p
                 role="status"
-                className="mt-3 flex items-center gap-2 border border-border bg-muted/40 p-3 text-sm font-medium text-foreground"
+                className="mt-3 flex items-center gap-2 rounded-xl bg-tint-sky p-3 text-sm font-medium text-ink-sky"
               >
                 <Clock3 aria-hidden="true" className="size-4 animate-pulse" />
                 {t("Checking availability...")}
@@ -975,7 +990,7 @@ export default function CustomerGroomingPage() {
             {!availabilityLoading && availabilityError && (
               <p
                 role="alert"
-                className="mt-3 border border-destructive/40 bg-destructive/5 p-3 text-sm font-medium text-destructive"
+                className="mt-3 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm font-medium text-destructive"
               >
                 {availabilityError}
               </p>
@@ -983,7 +998,7 @@ export default function CustomerGroomingPage() {
             {!availabilityLoading && !availabilityError && selectedBranchId && selectedServiceId && !selectedDate && availableDates.length === 0 && (
               <div
                 role="status"
-                className="mt-3 border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground"
+                className="mt-3 rounded-xl bg-tint-sun p-3 text-sm text-foreground"
               >
                 <p className="font-semibold">{t("No available dates for this service at this branch.")}</p>
                 <p className="mt-1 text-muted-foreground">{t("Choose another branch or service to find an open date.")}</p>
@@ -992,10 +1007,10 @@ export default function CustomerGroomingPage() {
             {!availabilityLoading && !availabilityError && selectedDate && (
               <p
                 role="status"
-                className={`mt-3 flex items-center gap-2 border p-3 text-sm font-semibold ${
+                className={`mt-3 flex items-center gap-2 rounded-xl p-3 text-sm font-semibold ${
                   availableSlotCount > 0
-                    ? "border-emerald-600/30 bg-emerald-600/10 text-emerald-800 dark:text-emerald-300"
-                    : "border-amber-500/40 bg-amber-500/10 text-foreground"
+                    ? "bg-tint-leaf text-ink-leaf"
+                    : "bg-tint-sun text-ink-sun"
                 }`}
               >
                 {availableSlotCount > 0 ? (
@@ -1029,12 +1044,12 @@ export default function CustomerGroomingPage() {
                     setSelectedSlotId(slot.id)
                     setNotice("")
                   }}
-                  className={`flex min-h-14 flex-col items-center justify-center gap-1 border px-1 py-2 text-sm transition ${
+                  className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-sm transition ${
                     slot.id === selectedSlotId && slot.remaining > 0
-                      ? "border-[#fb4b1f] bg-[#fb4b1f] font-semibold text-white"
+                      ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm"
                       : slot.remaining > 0
-                        ? "border-border bg-background text-foreground hover:border-[#fb4b1f]"
-                        : "cursor-not-allowed border-border bg-muted/60 text-muted-foreground"
+                        ? "border-border bg-card text-foreground hover:border-ink-leaf hover:bg-tint-leaf"
+                        : "cursor-not-allowed border-dashed border-border bg-muted/60 text-muted-foreground"
                   }`}
                 >
                   <span className="font-semibold">{slot.starts_at.slice(0, 5)}</span>
@@ -1042,7 +1057,9 @@ export default function CustomerGroomingPage() {
                     className={`rounded-full px-2 py-0.5 text-[11px] font-medium leading-none ${
                       slot.id === selectedSlotId && slot.remaining > 0
                         ? "bg-white/20 text-white"
-                        : "bg-muted text-muted-foreground"
+                        : slot.remaining > 0
+                          ? "bg-tint-leaf text-ink-leaf"
+                          : "bg-muted text-muted-foreground"
                     }`}
                   >
                     {slot.remaining > 0
@@ -1063,7 +1080,7 @@ export default function CustomerGroomingPage() {
           {user && !profileLoading && (!profile || !bookingCustomerName || !bookingCustomerPhone) && (
             <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-sm">
               <span>{profileError || t("Save your name and phone in Account Overview before booking.")}</span>
-              <Link to="/account" className="font-medium text-[#fb4b1f] underline">
+              <Link to="/account" className="font-medium text-primary underline">
                 {t("Manage profile")}
               </Link>
             </div>
@@ -1076,11 +1093,11 @@ export default function CustomerGroomingPage() {
               onChange={(event) => setNote(event.target.value)}
               placeholder={t("Add coat condition, behavior notes, or special requests...")}
               rows={3}
-              className="mt-2 w-full resize-y rounded-md border border-foreground/25 bg-background p-3 text-sm font-normal normal-case text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="mt-2 w-full resize-y rounded-md border border-input bg-card p-3 text-sm font-normal normal-case text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             />
           </label>
 
-          <Card className="mt-5 rounded-none bg-muted/50 p-4 shadow-none">
+          <Card className="mt-5 gap-0 rounded-2xl border-0 bg-tint-sky p-4 shadow-none">
             <h3 className="font-semibold">{t("{service} details", { service: service.name })}</h3>
             <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
               <div>
@@ -1089,7 +1106,7 @@ export default function CustomerGroomingPage() {
               </div>
               <div>
                 <span className="block text-xs font-medium uppercase text-foreground/75">{t("Price")}</span>
-                <span className="mt-1 block font-medium text-[#fb4b1f]">{formatPrice(service.price_vnd, language)}</span>
+                <span className="mt-1 block font-medium text-primary">{formatPrice(service.price_vnd, language)}</span>
               </div>
             </div>
             <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-foreground/80">{t("Before your visit")}</p>
@@ -1099,11 +1116,14 @@ export default function CustomerGroomingPage() {
           </Card>
         </Card>
 
-        <Card className="border-border bg-card p-5 shadow-none sm:p-6 lg:sticky lg:top-5">
-          <CardHeader className="p-0">
-            <CardTitle className="text-xl">{t("Booking summary")}</CardTitle>
+        <Card className="gap-0 overflow-hidden rounded-2xl border-border bg-card p-0 shadow-none lg:sticky lg:top-28">
+          <CardHeader className="bg-gradient-to-r from-tint-rose to-tint-sun px-5 py-4 sm:px-6">
+            <CardTitle className="flex items-center gap-2 text-xl">
+              <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-card text-sm text-ink-rose">3</span>
+              {t("Booking summary")}
+            </CardTitle>
           </CardHeader>
-          <CardContent className="p-0">
+          <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6">
           <dl className="mt-5 space-y-4 text-sm">
             <div><dt className="text-xs font-medium uppercase text-foreground/75">{t("Pet")}</dt><dd className="mt-1 font-medium">{petName || "—"}</dd></div>
             <div><dt className="text-xs font-medium uppercase text-foreground/75">{t("Service")}</dt><dd className="mt-1 font-medium">{service.name}</dd></div>
@@ -1113,10 +1133,10 @@ export default function CustomerGroomingPage() {
           </dl>
           <div className="mt-5 border-t border-border pt-4">
             <span className="text-xs font-medium uppercase text-foreground/75">{t("Total price")}</span>
-            <p className="mt-1 text-2xl font-bold text-[#fb4b1f]">{formatPrice(service.price_vnd, language)}</p>
+            <p className="mt-1 text-2xl font-bold text-primary">{formatPrice(service.price_vnd, language)}</p>
           </div>
           {notice && (
-            <p role="status" className="mt-4 flex gap-2 border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
+            <p role="status" className="mt-4 flex gap-2 rounded-xl bg-tint-leaf p-3 text-sm text-ink-leaf">
               <Check className="size-4 shrink-0" /> {notice}
             </p>
           )}
@@ -1142,7 +1162,7 @@ export default function CustomerGroomingPage() {
               || profileLoading
               || Boolean(user && (!profile || !bookingCustomerName || !bookingCustomerPhone))
             }
-            className="mt-5 h-11 w-full rounded-none bg-[#fb4b1f] text-white hover:bg-[#e64018]"
+            className="mt-5 h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {isBooking ? t("Loading...") : t("Book appointment")}
           </Button>
@@ -1150,7 +1170,7 @@ export default function CustomerGroomingPage() {
         </Card>
       </div>
       ) : (
-        <Card className="mt-6 p-5 text-sm text-muted-foreground shadow-none" role={servicesError ? "alert" : "status"}>
+        <Card className="mt-6 rounded-2xl p-5 text-sm text-muted-foreground shadow-none" role={servicesError ? "alert" : "status"}>
           {servicesError || (isLoadingServices ? t("Loading grooming services...") : t("No services are available yet."))}
         </Card>
       )}
@@ -1257,7 +1277,7 @@ export default function CustomerGroomingPage() {
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">{t("Total price")}</dt>
-              <dd className="mt-1 font-medium text-[#fb4b1f]">
+              <dd className="mt-1 font-medium text-primary">
                 {service ? formatPrice(service.price_vnd, language) : "—"}
               </dd>
             </div>
@@ -1266,9 +1286,9 @@ export default function CustomerGroomingPage() {
             <CreditCard aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
             <div>
               <p className="text-xs font-medium text-muted-foreground">{t("Payment method")}</p>
-              <p className="mt-1 font-semibold">{t("PayOS online payment")}</p>
+              <p className="mt-1 font-semibold">{t("QR bank transfer")}</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {t("Grooming appointments are paid online with PayOS.")}
+                {t("Grooming appointments are paid by QR bank transfer.")}
               </p>
             </div>
           </div>
@@ -1289,7 +1309,7 @@ export default function CustomerGroomingPage() {
             <Button
               type="button"
               disabled={isBooking}
-              className="bg-[#fb4b1f] text-white hover:bg-[#e64018]"
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
               onClick={() => void submitBooking()}
             >
               {isBooking ? t("Loading...") : t("Confirm booking")}
@@ -1326,7 +1346,7 @@ export default function CustomerGroomingPage() {
                         )}
                       </div>
                       <div className="flex flex-col items-end gap-2">
-                        <span className="text-[#fb4b1f]">
+                        <span className="text-primary">
                           {t(statusLabels[booking.status] ?? "Scheduled")}
                         </span>
                         {(booking.status === "pending" || booking.status === "accepted") && (

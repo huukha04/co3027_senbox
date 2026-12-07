@@ -27,6 +27,7 @@ from app.features.payments.models import Payment
 from app.features.pets.models import PetProfile
 from app.features.products.models import Product
 from app.features.subscriptions.models import CustomerSubscription
+from app.shared.sorting import SortDirection, sort_clauses
 
 
 class OrderError(ValueError):
@@ -45,7 +46,17 @@ class AdminOrderRepository:
     query: str = "",
     order_type_filter: str = "all",
     status_filter: str = "all",
+    sort_by: str = "created_at",
+    sort_dir: SortDirection = "desc",
   ) -> dict[str, object]:
+    sort_columns = {
+      "created_at": Order.created_at,
+      "order_code": Order.order_code,
+      "customer": (Order.recipient_name, Order.customer_email),
+      "type": Order.order_type,
+      "status": Order.status,
+      "amount": Order.amount_vnd,
+    }
     statement = select(Order)
     if query:
       search = f"%{query}%"
@@ -69,7 +80,7 @@ class AdminOrderRepository:
       self.db.scalars(
         statement
         .options(selectinload(Order.details), selectinload(Order.payments))
-        .order_by(Order.created_at.desc(), Order.id.desc())
+        .order_by(*sort_clauses(sort_columns.get(sort_by, Order.created_at), sort_dir, Order.created_at.desc(), Order.id.desc()))
         .offset(offset)
         .limit(limit),
       ),

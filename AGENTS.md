@@ -34,3 +34,10 @@ Read all file .md in Project
 - The local development database currently has three clearly named sample branches for UI/testing only. Do not copy those rows into production or add automatic seeding.
 - The currently configured development database has five manually added active grooming services: Tắm và sấy chó (150,000 VND), Tắm và sấy mèo (180,000 VND), Cắt tỉa lông chó (350,000 VND), Cắt móng thú cưng (60,000 VND), and Vệ sinh tai và mắt (70,000 VND). These are ordinary database records, not startup seed data; check existing records before adding more and never copy them to production.
 
+
+## Brand identity
+
+- The brand guide lives in `.docs/brand_identity/` (`README.md` for rules, `brand-guidelines.html` for the visual presentation, `assets/` for logo, pattern, and icon SVGs).
+- Use the brand tokens from `frontend/src/index.css` instead of hex values: `bg-primary text-primary-foreground` for buttons, `text-primary` for orange text and links, `border-brand`/`ring-brand` for accents, `bg-brand-ink` for dark brand surfaces, `bg-brand-blush` for tinted highlights, `text-brand-leaf` for success.
+- Render the logo with `SenBoxLogo`/`SenBoxMark` from `frontend/src/components/common/senbox-logo.tsx`; do not type "SENBOX" as a logo.
+- Headings use Be Vietnam Pro (`font-heading`, applied to h1–h3), body text uses Inter.

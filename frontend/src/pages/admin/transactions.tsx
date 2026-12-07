@@ -9,7 +9,9 @@ import {
 } from "@/api/admin-transactions"
 import { formatVnd } from "@/api/products"
 import { useLanguage, useTranslations, type PageTranslations } from "@/components/common/language-context"
-import { Badge } from "@/components/ui/badge"
+import { SortableHead, type SortState } from "@/components/common/sortable-head"
+import type { AdminTransactionSortKey } from "@/api/admin-transactions"
+import { StatusBadge } from "@/components/common/status-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -84,12 +86,6 @@ const statusLabels: Record<AdminTransactionStatus, string> = {
   FAILED: "Failed",
 }
 
-function statusVariant(status: string) {
-  if (status === "PAID") return "default" as const
-  if (status === "FAILED") return "destructive" as const
-  return "outline" as const
-}
-
 export default function TransactionsPage() {
   const { language } = useLanguage()
   const t = useTranslations(translations)
@@ -98,6 +94,7 @@ export default function TransactionsPage() {
   const [searchInput, setSearchInput] = useState("")
   const [search, setSearch] = useState("")
   const [offset, setOffset] = useState(0)
+  const [sort, setSort] = useState<SortState<AdminTransactionSortKey>>({ by: "created_at", dir: "desc" })
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -109,6 +106,8 @@ export default function TransactionsPage() {
       offset,
       q: search,
       status_filter: statusFilter,
+      sort_by: sort.by,
+      sort_dir: sort.dir,
     })
       .then((page) => {
         if (!active) return
@@ -127,7 +126,13 @@ export default function TransactionsPage() {
     return () => {
       active = false
     }
-  }, [language, offset, search, statusFilter])
+  }, [language, offset, search, sort, statusFilter])
+
+  function changeSort(next: SortState<AdminTransactionSortKey>) {
+    setLoading(true)
+    setOffset(0)
+    setSort(next)
+  }
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -167,7 +172,7 @@ export default function TransactionsPage() {
               placeholder={t("Search payment, order, or customer email")}
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
-              className="rounded-none"
+             
             />
             <select
               aria-label={t("Filter by status")}
@@ -187,13 +192,13 @@ export default function TransactionsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{t("Payment code")}</TableHead>
-                <TableHead>{t("Customer")}</TableHead>
+                <SortableHead label={t("Payment code")} sortKey="payment_code" sort={sort} onSort={changeSort} />
+                <SortableHead label={t("Customer")} sortKey="customer" sort={sort} onSort={changeSort} />
                 <TableHead>{t("Orders")}</TableHead>
-                <TableHead>{t("Method")}</TableHead>
-                <TableHead>{t("Amount")}</TableHead>
-                <TableHead>{t("Status")}</TableHead>
-                <TableHead>{t("Created")}</TableHead>
+                <SortableHead label={t("Method")} sortKey="method" sort={sort} onSort={changeSort} />
+                <SortableHead label={t("Amount")} sortKey="amount" sort={sort} onSort={changeSort} firstDir="desc" />
+                <SortableHead label={t("Status")} sortKey="status" sort={sort} onSort={changeSort} />
+                <SortableHead label={t("Created")} sortKey="created_at" sort={sort} onSort={changeSort} firstDir="desc" />
                 <TableHead>{t("View")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -210,9 +215,9 @@ export default function TransactionsPage() {
                   <TableCell>{transaction.payment_method === "COD" ? t("Cash on delivery") : "PayOS"}</TableCell>
                   <TableCell>{formatVnd(transaction.amount_vnd)}</TableCell>
                   <TableCell>
-                    <Badge variant={statusVariant(transaction.status)}>
+                    <StatusBadge status={transaction.status}>
                       {t(statusLabels[transaction.status as AdminTransactionStatus] ?? transaction.status)}
-                    </Badge>
+                    </StatusBadge>
                   </TableCell>
                   <TableCell>{formatDate(transaction.created_at)}</TableCell>
                   <TableCell>

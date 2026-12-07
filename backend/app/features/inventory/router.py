@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from typing import Literal
 from app.core.database import get_db
 from app.features.admins.dependencies import get_current_admin
 from app.features.admins.models import Admin
@@ -26,6 +27,8 @@ def list_admin_inventory(
   q: str = Query(default="", max_length=100),
   stock_filter: str = Query(default="all", pattern=r"^(all|low|out)$"),
   low_stock_threshold: int = Query(default=10, ge=0, le=1_000_000),
+  sort_by: Literal["name", "category", "on_hand", "reserved", "available"] = Query(default="name"),
+  sort_dir: Literal["asc", "desc"] = Query(default="asc"),
   _current_admin: Admin = Depends(get_current_admin),
   db: Session = Depends(get_db),
 ):
@@ -35,6 +38,8 @@ def list_admin_inventory(
     query=q.strip(),
     stock_filter=stock_filter,
     low_stock_threshold=low_stock_threshold,
+    sort_by=sort_by,
+    sort_dir=sort_dir,
   )
 
 

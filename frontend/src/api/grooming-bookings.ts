@@ -1,3 +1,4 @@
+import type { SortDirection } from "@/api/pagination"
 import axios from "axios"
 import axiosInstance from "@/api/axiosInstance"
 import type { PageResponse } from "@/api/pagination"
@@ -165,15 +166,18 @@ export async function getAdminGroomingBookings(): Promise<GroomingBooking[]> {
   return data
 }
 
+export type AdminGroomingBookingSortKey = "appointment" | "customer" | "pet" | "service" | "branch" | "status" | "created_at"
+
 export async function getAdminGroomingBookingsPage(
   limit: number,
   offset: number,
   status?: GroomingBookingStatus,
   search?: string,
+  sort?: { sort_by: AdminGroomingBookingSortKey; sort_dir: SortDirection },
 ): Promise<AdminGroomingBookingPage> {
   const { data } = await axiosInstance.get<AdminGroomingBookingPage>(
     "/admin/grooming/bookings/page",
-    { params: { limit, offset, status, search } },
+    { params: { limit, offset, status, search, ...sort } },
   )
   return data
 }

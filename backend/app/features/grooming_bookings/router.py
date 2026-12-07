@@ -6,6 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from typing import Literal
 from app.core.database import get_db
 from app.core.config import settings
 from app.features.admins.dependencies import get_current_admin
@@ -394,6 +395,8 @@ def list_admin_bookings_page(
     alias="status",
     pattern=r"^(pending|accepted|completed|cancelled)$",
   ),
+  sort_by: Literal["appointment", "customer", "pet", "service", "branch", "status", "created_at"] = Query(default="appointment"),
+  sort_dir: Literal["asc", "desc"] = Query(default="desc"),
   _current_admin: Admin = Depends(get_current_admin),
   usecases: GroomingBookingUseCases = Depends(get_grooming_booking_usecases),
 ):
@@ -402,6 +405,8 @@ def list_admin_bookings_page(
     offset=offset,
     status=status_filter,
     search=search,
+    sort_by=sort_by,
+    sort_dir=sort_dir,
   )
 
 

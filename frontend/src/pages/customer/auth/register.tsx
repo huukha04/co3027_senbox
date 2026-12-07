@@ -58,6 +58,7 @@ export default function CustomerRegisterPage() {
     : "/"
   const [formError, setFormError] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [legalAccepted, setLegalAccepted] = useState(false)
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -135,15 +136,17 @@ export default function CustomerRegisterPage() {
             type="checkbox"
             required
             aria-required="true"
-            className="mt-1 size-4 shrink-0 accent-sky-600"
+            checked={legalAccepted}
+            onChange={(event) => setLegalAccepted(event.target.checked)}
+            className="mt-0.5 size-4 shrink-0 accent-primary"
           />
           <label htmlFor="register-legal-consent">
             {t("By continuing, you agree to our")}{" "}
-            <Link to="/terms" className="font-medium text-sky-700 hover:underline dark:text-sky-300">
+            <Link to="/terms" className="font-medium text-primary hover:underline">
               {t("Terms of use")}
             </Link>{" "}
             {t("and acknowledge the")}{" "}
-            <Link to="/privacy" className="font-medium text-sky-700 hover:underline dark:text-sky-300">
+            <Link to="/privacy" className="font-medium text-primary hover:underline">
               {t("Privacy policy")}
             </Link>.
           </label>
@@ -153,9 +156,9 @@ export default function CustomerRegisterPage() {
 
         <Button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || !legalAccepted}
           aria-busy={isSubmitting}
-          className="w-full bg-[#fb4b1f] text-white hover:bg-[#e64018]"
+          className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {isSubmitting ? t("Đang tạo tài khoản...") : t("Đăng ký")}
         </Button>
@@ -165,7 +168,7 @@ export default function CustomerRegisterPage() {
         {t("Đã có tài khoản?")}{" "}
         <Link
           to={`/login?redirect=${encodeURIComponent(redirectUrl)}`}
-          className="font-medium text-[#fb4b1f] hover:underline"
+          className="font-medium text-primary hover:underline"
         >
           {t("Đăng nhập")}
         </Link>

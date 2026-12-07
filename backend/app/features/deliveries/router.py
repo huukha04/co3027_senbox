@@ -4,6 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, s
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from typing import Literal
 from app.core.config import settings
 from app.core.database import get_db
 from app.features.admins.dependencies import get_current_admin
@@ -45,6 +46,8 @@ def list_admin_deliveries(
     default="all",
     pattern=r"^(all|CONFIRMED|PACKING|SHIPPING|DELIVERY_FAILED|DELIVERED)$",
   ),
+  sort_by: Literal["created_at", "order_code", "recipient", "status", "scheduled_delivery_at", "amount"] = Query(default="created_at"),
+  sort_dir: Literal["asc", "desc"] = Query(default="desc"),
   _current_admin: Admin = Depends(get_current_admin),
   db: Session = Depends(get_db),
 ):
@@ -53,6 +56,8 @@ def list_admin_deliveries(
     offset=offset,
     query=q.strip(),
     status_filter=status_filter,
+    sort_by=sort_by,
+    sort_dir=sort_dir,
   )
   return {
     **result,

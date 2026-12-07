@@ -1,3 +1,4 @@
+import type { SortDirection } from "@/api/pagination"
 import axios from "axios"
 import axiosInstance from "@/api/axiosInstance"
 
@@ -39,7 +40,11 @@ export type AdminTransactionQuery = {
   offset?: number
   q?: string
   status_filter?: AdminTransactionStatusFilter
+  sort_by?: AdminTransactionSortKey
+  sort_dir?: SortDirection
 }
+
+export type AdminTransactionSortKey = "created_at" | "payment_code" | "customer" | "method" | "status" | "amount"
 
 export async function getAdminTransactions(
   query: AdminTransactionQuery = {},

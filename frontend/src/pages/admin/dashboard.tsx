@@ -22,16 +22,16 @@ import {
   type AdminDashboardRevenueByType,
   type AdminDashboardSummary,
   type DashboardRevenuePeriod,
+  type DashboardScheduleGap,
 } from "@/api/admin-dashboard"
-import {
-  type AdminTransactionStatus,
-} from "@/api/admin-transactions"
+import { getGroomingBookingErrorMessage, updateAdminGroomingDay } from "@/api/grooming-bookings"
 import {
   useLanguage,
   useTranslations,
   type PageTranslations,
   type TranslationKey,
 } from "@/components/common/language-context"
+import { StatusBadge } from "@/components/common/status-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -99,6 +99,12 @@ const translations: PageTranslations = {
     "Low or out of stock": "Low or out of stock",
     "Grooming to confirm": "Grooming to confirm",
     "Open grooming schedule": "Open grooming schedule",
+    "You have not opened appointments for {count} days at {branch}": "You have not opened appointments for {count} days at {branch}",
+    "Open {date}": "Open {date}",
+    "Open all": "Open all",
+    "Opening...": "Opening...",
+    "Could not open the schedule.": "Could not open the schedule.",
+    "Opens 08:00–16:00 slots for every active service.": "Opens 08:00–16:00 slots for every active service.",
     "Manage deliveries": "Manage deliveries",
     "View transactions": "View transactions",
     "Manage inventory": "Manage inventory",
@@ -188,6 +194,12 @@ const translations: PageTranslations = {
     "Low or out of stock": "Tồn kho thấp hoặc hết",
     "Grooming to confirm": "Lịch grooming chờ xác nhận",
     "Open grooming schedule": "Mở lịch grooming",
+    "You have not opened appointments for {count} days at {branch}": "Bạn chưa mở lịch hẹn cho {count} ngày ở chi nhánh {branch}",
+    "Open {date}": "Mở {date}",
+    "Open all": "Mở tất cả",
+    "Opening...": "Đang mở...",
+    "Could not open the schedule.": "Không mở được lịch hẹn.",
+    "Opens 08:00–16:00 slots for every active service.": "Mở các khung 08:00–16:00 cho mọi dịch vụ đang hoạt động.",
     "Manage deliveries": "Quản lý vận đơn",
     "View transactions": "Xem giao dịch",
     "Manage inventory": "Quản lý tồn kho",
@@ -231,19 +243,6 @@ const translations: PageTranslations = {
     "Revenue for {date}: {amount}": "Doanh thu ngày {date}: {amount}",
   },
 }
-
-const paymentStatusStyles: Record<AdminTransactionStatus, string> = {
-  PAID: "border-transparent bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-  PENDING: "border-transparent bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300",
-  FAILED: "border-transparent bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300",
-}
-
-const bookingStatusStyles = {
-  pending: "border-transparent bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300",
-  accepted: "border-transparent bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
-  completed: "border-transparent bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-  cancelled: "border-transparent bg-muted text-muted-foreground",
-} as const
 
 const bookingStatusLabels = {
   pending: "Booked",
@@ -298,6 +297,24 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [refreshKey, setRefreshKey] = useState(0)
+  const [openingDays, setOpeningDays] = useState<string[]>([])
+  const [scheduleError, setScheduleError] = useState("")
+
+  async function openScheduleDays(gap: DashboardScheduleGap, dates: string[]) {
+    const keys = dates.map((date) => `${gap.branch_id}:${date}`)
+    setOpeningDays((current) => [...current, ...keys])
+    setScheduleError("")
+    try {
+      for (const date of dates) {
+        await updateAdminGroomingDay({ branch_id: gap.branch_id, booking_date: date, is_open: true })
+      }
+    } catch (cause: unknown) {
+      setScheduleError(getGroomingBookingErrorMessage(cause, t("Could not open the schedule.")))
+    } finally {
+      setOpeningDays((current) => current.filter((key) => !keys.includes(key)))
+      setRefreshKey((current) => current + 1)
+    }
+  }
   const [revenuePeriod, setRevenuePeriod] = useState<DashboardRevenuePeriod>("7d")
   const [revenueStartDate, setRevenueStartDate] = useState(getVietnamToday)
   const [revenueEndDate, setRevenueEndDate] = useState(getVietnamToday)
@@ -378,14 +395,6 @@ export default function DashboardPage() {
             count: summary.deliveries.due.toLocaleString(locale),
           }),
         },
-        {
-          label: "Open grooming schedule",
-          count: summary.grooming_schedule_days_to_open,
-          href: "/admin/grooming/schedule",
-          message: t("Grooming schedule not opened for {count} branch-days in the next 3 days", {
-            count: summary.grooming_schedule_days_to_open.toLocaleString(locale),
-          }),
-        },
         { label: "Payments pending" as const, count: summary.pending_payments, href: "/admin/transactions" },
         { label: "Failed payments · 7 days" as const, count: summary.failed_payments_7d, href: "/admin/transactions" },
         {
@@ -450,74 +459,29 @@ export default function DashboardPage() {
       ? revenueByTypeFailure.message
       : ""
   const revenueByTypeLoading = !revenueByTypeDisplayError && currentRevenueByType === null
-  const revenueByTypeMax = Math.max(
-    0,
-    ...revenueByTypeDays.flatMap((day) => [day.box_vnd, day.retail_vnd, day.grooming_vnd]),
-  )
-  const revenueByTypeChartWidth = Math.max(620, revenueByTypeDays.length * 36)
-  const revenueByTypeChartHeight = 220
-  const revenueByTypePadding = { top: 14, right: 16, bottom: 30, left: 58 }
-  const revenueByTypePlotWidth = revenueByTypeChartWidth
-    - revenueByTypePadding.left
-    - revenueByTypePadding.right
-  const revenueByTypePlotHeight = revenueByTypeChartHeight
-    - revenueByTypePadding.top
-    - revenueByTypePadding.bottom
   const revenueByTypeSeries = [
     {
       key: "box_vnd",
       label: "Box subscriptions",
-      lineClass: "text-indigo-600 dark:text-indigo-400",
-      dotClass: "bg-indigo-600 dark:bg-indigo-400",
+      dotClass: "bg-ink-lilac ",
     },
     {
       key: "retail_vnd",
       label: "Retail products",
-      lineClass: "text-cyan-600 dark:text-cyan-400",
-      dotClass: "bg-cyan-600 dark:bg-cyan-400",
+      dotClass: "bg-ink-sky ",
     },
     {
       key: "grooming_vnd",
       label: "Grooming services",
-      lineClass: "text-emerald-600 dark:text-emerald-400",
-      dotClass: "bg-emerald-600 dark:bg-emerald-400",
+      dotClass: "bg-ink-leaf ",
     },
   ] as const
-  const revenueByTypeLines = revenueByTypeSeries.map((series) => {
-    const points = revenueByTypeDays.map((day, index) => {
-      const dayDate = new Date(`${day.date}T12:00:00`)
-      const amount = day[series.key]
-      const showAxisLabel = revenueByTypeDays.length <= 14
-        || index === 0
-        || index === revenueByTypeDays.length - 1
-        || index % Math.ceil(revenueByTypeDays.length / 10) === 0
-
-      return {
-        amount,
-        date: day.date,
-        dateLabel: formatDate(day.date, locale),
-        axisLabel: showAxisLabel
-          ? dayDate.toLocaleDateString(locale, { day: "numeric", month: "short" })
-          : "",
-        x: revenueByTypePadding.left + (
-          revenueByTypeDays.length < 2
-            ? revenueByTypePlotWidth / 2
-            : (index / (revenueByTypeDays.length - 1)) * revenueByTypePlotWidth
-        ),
-        y: revenueByTypePadding.top + revenueByTypePlotHeight * (
-          1 - (revenueByTypeMax === 0 ? 0 : amount / revenueByTypeMax)
-        ),
-      }
-    })
-    return {
-      ...series,
-      points,
-      path: points
-        .map(({ x, y }, index) => `${index === 0 ? "M" : "L"} ${x} ${y}`)
-        .join(" "),
-      total: points.reduce((sum, point) => sum + point.amount, 0),
-    }
-  })
+  const revenueByTypeLines = revenueByTypeSeries.map((series) => ({
+    ...series,
+    total: revenueByTypeDays.reduce((sum, day) => sum + day[series.key], 0),
+  }))
+  const revenueByTypeMax = Math.max(0, ...revenueByTypeLines.map((series) => series.total))
+  const revenueByTypeGrandTotal = revenueByTypeLines.reduce((sum, series) => sum + series.total, 0)
   const lastUpdated = summary
     ? new Date(summary.generated_at).toLocaleTimeString(locale, {
         hour: "2-digit",
@@ -537,28 +501,28 @@ export default function DashboardPage() {
       value: summary ? formatVnd(summary.revenue_today_vnd) : "—",
       detail: summary ? t("Paid payments: {count}", { count: summary.paid_transactions_today }) : "",
       icon: Wallet,
-      tone: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300",
+      tone: "bg-tint-lilac text-ink-lilac ",
     },
     {
       label: "Product orders today",
       value: summary ? summary.orders_today.toLocaleString(locale) : "—",
       detail: t("Orders created today"),
       icon: ShoppingBag,
-      tone: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300",
+      tone: "bg-tint-sky text-ink-sky ",
     },
     {
       label: "Payments awaiting",
       value: summary ? summary.pending_payments.toLocaleString(locale) : "—",
       detail: t("Needs payment confirmation"),
       icon: CreditCard,
-      tone: "bg-violet-500/10 text-violet-700 dark:text-violet-300",
+      tone: "bg-tint-lilac text-ink-lilac ",
     },
     {
       label: "Active Box subscriptions",
       value: summary ? summary.active_subscriptions.toLocaleString(locale) : "—",
       detail: t("Recurring customers"),
       icon: TrendingUp,
-      tone: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+      tone: "bg-tint-leaf text-ink-leaf ",
     },
   ]
 
@@ -571,9 +535,9 @@ export default function DashboardPage() {
 
   return (
     <div className="-m-4 min-h-[calc(100vh-4rem)] space-y-6 bg-muted/40 p-4 sm:-m-7 sm:p-7">
-      <header className="flex flex-col gap-4 rounded-2xl border border-border bg-gradient-to-br from-card via-card to-sky-500/10 p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-7">
+      <header className="flex flex-col gap-4 rounded-2xl border border-border bg-gradient-to-br from-card via-card to-tint-sky p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-7">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700 dark:text-sky-300">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-sky ">
             {t("Admin / Dashboard")}
           </p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight">{t("Dashboard")}</h1>
@@ -661,7 +625,7 @@ export default function DashboardPage() {
                       setRevenuePeriod(period)
                     }}
                     className={revenuePeriod === period
-                      ? "border-sky-600 bg-sky-600 text-white hover:bg-sky-700"
+                      ? "border-ink-sky/60 bg-ink-sky text-background hover:bg-ink-sky"
                       : "border-transparent bg-transparent"}
                   >
                     {t(label)}
@@ -715,7 +679,7 @@ export default function DashboardPage() {
                   <path
                     d={revenueAreaPath}
                     fill="currentColor"
-                    className="text-sky-500/10"
+                    className="text-ink-sky"
                   />
                   <path
                     d={revenueLinePath}
@@ -724,7 +688,7 @@ export default function DashboardPage() {
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     strokeWidth="3"
-                    className="text-sky-600 dark:text-sky-400"
+                    className="text-ink-sky "
                   />
                   {chartPoints.map(({ amount, axisLabel, dateLabel, x, y }) => (
                     <g key={dateLabel}>
@@ -733,7 +697,7 @@ export default function DashboardPage() {
                         cy={y}
                         r={4}
                         fill="currentColor"
-                        className="text-sky-600 dark:text-sky-400"
+                        className="text-ink-sky "
                       >
                         <title>
                           {t("Revenue for {date}: {amount}", {
@@ -763,29 +727,75 @@ export default function DashboardPage() {
         <Card className="rounded-xl border-border shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 sm:p-5">
             <CardTitle className="text-base">{t("Attention needed")}</CardTitle>
-            {attentionItems.length === 0 && summary && (
-              <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            {attentionItems.length === 0 && summary && summary.grooming_schedule_gaps.length === 0 && (
+              <CheckCircle2 className="size-5 text-ink-leaf " aria-hidden="true" />
             )}
           </CardHeader>
           <CardContent className="space-y-2 px-4 pb-4 pt-0 sm:px-5 sm:pb-5">
             {!summary ? (
               <p className="py-6 text-center text-sm text-muted-foreground">{t("Loading dashboard...")}</p>
-            ) : attentionItems.length === 0 ? (
+            ) : attentionItems.length === 0 && summary.grooming_schedule_gaps.length === 0 ? (
               <div className="grid min-h-36 place-items-center text-center">
                 <div>
-                  <CheckCircle2 className="mx-auto size-8 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <CheckCircle2 className="mx-auto size-8 text-ink-leaf " aria-hidden="true" />
                   <p className="mt-2 font-semibold">{t("All caught up")}</p>
                   <p className="mt-1 text-sm text-muted-foreground">{t("No urgent operations need attention.")}</p>
                 </div>
               </div>
-            ) : attentionItems.map((item) => (
+            ) : (
+              <>
+                {scheduleError && <p role="alert" className="text-sm text-destructive">{scheduleError}</p>}
+                {summary.grooming_schedule_gaps.map((gap) => {
+                  const busy = gap.dates.some((date) => openingDays.includes(`${gap.branch_id}:${date}`))
+                  return (
+                    <div key={gap.branch_id} className="rounded-lg border border-brand/30 bg-brand-blush/60 p-3">
+                      <p className="flex items-start gap-2 text-sm font-medium">
+                        <CalendarDays className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                        {t("You have not opened appointments for {count} days at {branch}", {
+                          count: gap.dates.length.toLocaleString(locale),
+                          branch: gap.branch_name,
+                        })}
+                      </p>
+                      <p className="mt-1 pl-6 text-xs text-muted-foreground">
+                        {t("Opens 08:00–16:00 slots for every active service.")}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-6">
+                        {gap.dates.map((date) => (
+                          <Button
+                            key={date}
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 bg-card px-2 text-xs"
+                            disabled={busy}
+                            onClick={() => void openScheduleDays(gap, [date])}
+                          >
+                            {t("Open {date}", { date: formatDate(date, locale) })}
+                          </Button>
+                        ))}
+                        {gap.dates.length > 1 && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="h-7 px-2.5 text-xs"
+                            disabled={busy}
+                            onClick={() => void openScheduleDays(gap, gap.dates)}
+                          >
+                            {busy ? t("Opening...") : t("Open all")}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+                {attentionItems.map((item) => (
               <Link
                 key={item.label}
                 to={item.href}
                 className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
-                  <AlertTriangle className="size-4 shrink-0 text-indigo-600 dark:text-indigo-300" aria-hidden="true" />
+                  <AlertTriangle className="size-4 shrink-0 text-ink-lilac " aria-hidden="true" />
                   <span className="truncate">{item.message ?? t(item.label)}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
@@ -795,7 +805,9 @@ export default function DashboardPage() {
                   <ArrowUpRight className="size-4 text-muted-foreground" aria-hidden="true" />
                 </span>
               </Link>
-            ))}
+                ))}
+              </>
+            )}
           </CardContent>
         </Card>
       </section>
@@ -805,15 +817,10 @@ export default function DashboardPage() {
           <CardHeader className="flex flex-col gap-4 p-4 sm:p-5 md:flex-row md:items-start md:justify-between">
             <div>
               <CardTitle className="text-base">{t("Revenue by category")}</CardTitle>
-              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
-                {revenueByTypeLines.map((series) => (
-                  <div key={series.key} className="flex items-center gap-2 text-xs">
-                    <span className={`size-2.5 rounded-full ${series.dotClass}`} aria-hidden="true" />
-                    <span className="text-muted-foreground">{t(series.label)}</span>
-                    <span className="font-semibold tabular-nums">{formatVnd(series.total)}</span>
-                  </div>
-                ))}
-              </div>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {t("Period total")}:{" "}
+                <span className="font-semibold text-foreground tabular-nums">{formatVnd(revenueByTypeGrandTotal)}</span>
+              </p>
             </div>
             <div
               role="group"
@@ -854,80 +861,34 @@ export default function DashboardPage() {
                 {t("No revenue in the selected date range.")}
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <svg
-                  role="img"
-                  aria-label={t("Revenue by category")}
-                  viewBox={`0 0 ${revenueByTypeChartWidth} ${revenueByTypeChartHeight}`}
-                  className="h-[220px] w-full"
-                  style={{ minWidth: `${revenueByTypeChartWidth}px` }}
-                >
-                  {[0, 0.25, 0.5, 0.75, 1].map((fraction) => {
-                    const y = revenueByTypePadding.top + revenueByTypePlotHeight * (1 - fraction)
+              <div role="img" aria-label={t("Revenue by category")} className="grid gap-4">
+                <div className="grid h-64 grid-cols-3 items-end gap-4 border-b border-border px-2 sm:gap-10 sm:px-10">
+                  {revenueByTypeLines.map((series) => {
+                    const height = revenueByTypeMax === 0 ? 0 : (series.total / revenueByTypeMax) * 100
+                    const share = revenueByTypeGrandTotal === 0 ? 0 : (series.total / revenueByTypeGrandTotal) * 100
                     return (
-                      <g key={fraction}>
-                        <line
-                          x1={revenueByTypePadding.left}
-                          x2={revenueByTypeChartWidth - revenueByTypePadding.right}
-                          y1={y}
-                          y2={y}
-                          stroke="currentColor"
-                          strokeDasharray="3 5"
-                          className="text-border"
+                      <div key={series.key} className="flex h-full flex-col items-center justify-end gap-2">
+                        <div className="text-center">
+                          <p className="text-sm font-bold tabular-nums sm:text-base">{formatVnd(series.total)}</p>
+                          <p className="text-xs text-muted-foreground tabular-nums">{share.toFixed(0)}%</p>
+                        </div>
+                        <div
+                          className={`w-full max-w-28 rounded-t-lg transition-[height] duration-500 ${series.dotClass}`}
+                          style={{ height: `${Math.max(height * 0.75, series.total > 0 ? 2 : 0)}%` }}
+                          title={`${t(series.label)}: ${formatVnd(series.total)}`}
                         />
-                        <text
-                          x={revenueByTypePadding.left - 8}
-                          y={y + 4}
-                          textAnchor="end"
-                          className="fill-muted-foreground text-[10px]"
-                        >
-                          {formatCompactVnd(revenueByTypeMax * fraction, locale)}
-                        </text>
-                      </g>
+                      </div>
                     )
                   })}
+                </div>
+                <div className="grid grid-cols-3 gap-4 px-2 text-center sm:gap-10 sm:px-10">
                   {revenueByTypeLines.map((series) => (
-                    <g key={series.key}>
-                      <path
-                        d={series.path}
-                        fill="none"
-                        stroke="currentColor"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="3"
-                        className={series.lineClass}
-                      />
-                      {series.points.map((point) => (
-                        <g key={`${series.key}-${point.date}`}>
-                          <circle
-                            cx={point.x}
-                            cy={point.y}
-                            r={4}
-                            fill="currentColor"
-                            className={series.lineClass}
-                          >
-                            <title>
-                              {t("Revenue for {date}: {amount}", {
-                                date: `${t(series.label)} · ${point.dateLabel}`,
-                                amount: formatVnd(point.amount),
-                              })}
-                            </title>
-                          </circle>
-                          {series.key === revenueByTypeLines[0].key && point.axisLabel && (
-                            <text
-                              x={point.x}
-                              y={revenueByTypeChartHeight - 6}
-                              textAnchor="middle"
-                              className="fill-muted-foreground text-[10px]"
-                            >
-                              {point.axisLabel}
-                            </text>
-                          )}
-                        </g>
-                      ))}
-                    </g>
+                    <p key={series.key} className="flex items-center justify-center gap-2 text-xs font-medium sm:text-sm">
+                      <span className={`size-2.5 shrink-0 rounded-full ${series.dotClass}`} aria-hidden="true" />
+                      {t(series.label)}
+                    </p>
                   ))}
-                </svg>
+                </div>
               </div>
             )}
           </CardContent>
@@ -938,10 +899,10 @@ export default function DashboardPage() {
         <Card className="rounded-xl border-border shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 sm:p-5">
             <CardTitle className="flex items-center gap-2 text-base">
-              <Truck className="size-4 text-sky-600 dark:text-sky-300" aria-hidden="true" />
+              <Truck className="size-4 text-ink-sky " aria-hidden="true" />
               {t("Delivery operations")}
             </CardTitle>
-            <Link to="/admin/deliveries" className="text-xs font-semibold text-sky-700 hover:underline dark:text-sky-300">
+            <Link to="/admin/deliveries" className="text-xs font-semibold text-ink-sky hover:underline ">
               {t("Manage deliveries")}
             </Link>
           </CardHeader>
@@ -960,17 +921,17 @@ export default function DashboardPage() {
         <Card className="rounded-xl border-border shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 sm:p-5">
             <CardTitle className="flex items-center gap-2 text-base">
-              <Package className="size-4 text-cyan-700 dark:text-cyan-300" aria-hidden="true" />
+              <Package className="size-4 text-ink-sky " aria-hidden="true" />
               {t("Inventory health")}
             </CardTitle>
-            <Link to="/admin/inventory" className="text-xs font-semibold text-cyan-700 hover:underline dark:text-cyan-300">
+            <Link to="/admin/inventory" className="text-xs font-semibold text-ink-sky hover:underline ">
               {t("Manage inventory")}
             </Link>
           </CardHeader>
           <CardContent className="grid grid-cols-3 gap-2 px-4 pb-4 pt-0 sm:px-5 sm:pb-5">
-            <div className="rounded-lg bg-cyan-500/10 p-3">
+            <div className="rounded-lg bg-tint-sky p-3">
               <p className="text-xs text-muted-foreground">{t("Low stock")}</p>
-              <p className="mt-1 text-xl font-bold tabular-nums text-cyan-700 dark:text-cyan-300">
+              <p className="mt-1 text-xl font-bold tabular-nums text-ink-sky ">
                 {summary?.inventory.low_stock_products.toLocaleString(locale) ?? "—"}
               </p>
             </div>
@@ -992,27 +953,27 @@ export default function DashboardPage() {
         <Card className="rounded-xl border-border shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 sm:p-5">
             <CardTitle className="flex items-center gap-2 text-base">
-              <Scissors className="size-4 text-violet-600 dark:text-violet-300" aria-hidden="true" />
+              <Scissors className="size-4 text-ink-lilac " aria-hidden="true" />
               {t("Grooming overview")}
             </CardTitle>
-            <Link to="/admin/grooming" className="text-xs font-semibold text-violet-700 hover:underline dark:text-violet-300">
+            <Link to="/admin/grooming" className="text-xs font-semibold text-ink-lilac hover:underline ">
               {t("Manage grooming")}
             </Link>
           </CardHeader>
           <CardContent className="grid grid-cols-3 gap-2 px-4 pb-4 pt-0 sm:px-5 sm:pb-5">
-            <div className="rounded-lg bg-indigo-500/10 p-3">
+            <div className="rounded-lg bg-tint-lilac p-3">
               <p className="text-xs text-muted-foreground">{t("Appointments today")}</p>
               <p className="mt-1 text-xl font-bold tabular-nums">
                 {summary?.grooming.appointments_today.toLocaleString(locale) ?? "—"}
               </p>
             </div>
-            <div className="rounded-lg bg-sky-500/10 p-3">
+            <div className="rounded-lg bg-tint-sky p-3">
               <p className="text-xs text-muted-foreground">{t("Upcoming · 7 days")}</p>
               <p className="mt-1 text-xl font-bold tabular-nums">
                 {summary?.grooming.upcoming_7_days.toLocaleString(locale) ?? "—"}
               </p>
             </div>
-            <div className="rounded-lg bg-violet-500/10 p-3">
+            <div className="rounded-lg bg-tint-lilac p-3">
               <p className="text-xs text-muted-foreground">{t("Awaiting confirmation")}</p>
               <p className="mt-1 text-xl font-bold tabular-nums">
                 {summary?.grooming.pending.toLocaleString(locale) ?? "—"}
@@ -1026,10 +987,10 @@ export default function DashboardPage() {
         <Card className="overflow-hidden rounded-xl border-border shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 sm:p-5">
             <CardTitle className="flex items-center gap-2 text-base">
-              <CreditCard className="size-4 text-indigo-600 dark:text-indigo-300" aria-hidden="true" />
+              <CreditCard className="size-4 text-ink-lilac " aria-hidden="true" />
               {t("Recent transactions")}
             </CardTitle>
-            <Link to="/admin/transactions" className="text-xs font-semibold text-indigo-700 hover:underline dark:text-indigo-300">
+            <Link to="/admin/transactions" className="text-xs font-semibold text-ink-lilac hover:underline ">
               {t("View transactions")}
             </Link>
           </CardHeader>
@@ -1050,7 +1011,7 @@ export default function DashboardPage() {
                     <TableCell>
                       <Link
                         to={`/admin/transactions/${encodeURIComponent(transaction.id)}`}
-                        className="font-semibold text-indigo-700 hover:underline dark:text-indigo-300"
+                        className="font-semibold text-ink-lilac hover:underline "
                       >
                         {transaction.payment_code}
                       </Link>
@@ -1062,9 +1023,9 @@ export default function DashboardPage() {
                       {transaction.customer_email || "—"}
                     </TableCell>
                     <TableCell>
-                      <Badge className={paymentStatusStyles[transaction.status as AdminTransactionStatus] ?? "border-border bg-muted text-muted-foreground"}>
+                      <StatusBadge status={transaction.status}>
                         {t(paymentStatusLabel(transaction.status))}
-                      </Badge>
+                      </StatusBadge>
                     </TableCell>
                     <TableCell className="text-right font-semibold tabular-nums">
                       {formatVnd(transaction.amount_vnd)}
@@ -1096,10 +1057,10 @@ export default function DashboardPage() {
         <Card className="overflow-hidden rounded-xl border-border shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 sm:p-5">
             <CardTitle className="flex items-center gap-2 text-base">
-              <CalendarDays className="size-4 text-violet-600 dark:text-violet-300" aria-hidden="true" />
+              <CalendarDays className="size-4 text-ink-lilac " aria-hidden="true" />
               {t("Recent grooming bookings")}
             </CardTitle>
-            <Link to="/admin/grooming" className="text-xs font-semibold text-violet-700 hover:underline dark:text-violet-300">
+            <Link to="/admin/grooming" className="text-xs font-semibold text-ink-lilac hover:underline ">
               {t("Manage grooming")}
             </Link>
           </CardHeader>
@@ -1130,9 +1091,9 @@ export default function DashboardPage() {
                       {formatDate(booking.booking_date, locale)} · {booking.starts_at.slice(0, 5)}
                     </TableCell>
                     <TableCell>
-                      <Badge className={bookingStatusStyles[booking.status]}>
+                      <StatusBadge status={booking.status}>
                         {t(bookingStatusLabels[booking.status])}
-                      </Badge>
+                      </StatusBadge>
                     </TableCell>
                   </TableRow>
                 ))}

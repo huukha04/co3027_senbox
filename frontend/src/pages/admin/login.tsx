@@ -86,7 +86,7 @@ export default function AdminSignInPage() {
             <Input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
           </label>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" disabled={isSubmitting} className="bg-[#fb4b1f] text-white hover:bg-[#e64018]">
+          <Button type="submit" disabled={isSubmitting} className="bg-primary text-primary-foreground hover:bg-primary/90">
             {isSubmitting ? t("Signing in...") : t("Sign in")}
           </Button>
         </form>

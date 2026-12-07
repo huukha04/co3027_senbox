@@ -1,3 +1,4 @@
+import AccountNav from "@/components/common/account-nav"
 import { useCallback, useEffect, useState, type FormEvent } from "react"
 import {
   CircleCheck,
@@ -105,13 +106,6 @@ const translations: PageTranslations = {
   },
 }
 
-const navigation = [
-  { label: "Overview", to: "/account" },
-  { label: "Subscriptions", to: "/account/subscriptions" },
-  { label: "Pet profiles", to: "/account/pets" },
-  { label: "Address", to: "/account/addresses" },
-  { label: "Payment method", to: "/account/payment-methods" },
-] as const
 
 export default function AccountOverviewPage() {
   const t = useTranslations(translations)
@@ -223,28 +217,8 @@ export default function AccountOverviewPage() {
         </p>
       </div>
 
-      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[210px_1fr]">
-        <nav aria-label={t("My account")}>
-          <Card className="border-border bg-card p-3 shadow-none">
-          <h2 className="px-2 py-2 text-xs font-medium uppercase text-muted-foreground">{t("My account")}</h2>
-          <div className="mt-1 space-y-1">
-            {navigation.map((item) => (
-              <Link
-                key={item.label}
-                to={item.to}
-                aria-current={item.label === "Overview" ? "page" : undefined}
-                className={`flex min-h-10 items-center border px-3 text-sm transition ${
-                  item.label === "Overview"
-                    ? "border-[#fb4b1f] bg-orange-50 font-medium text-[#fb4b1f] dark:bg-orange-950/30"
-                    : "border-border hover:border-[#fb4b1f] hover:text-[#fb4b1f]"
-                }`}
-              >
-                {t(item.label)}
-              </Link>
-            ))}
-          </div>
-          </Card>
-        </nav>
+      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[250px_1fr]">
+        <AccountNav active="Overview" />
 
         <main className="min-w-0">
           <div className="grid gap-4">
@@ -269,7 +243,7 @@ export default function AccountOverviewPage() {
                       type="button"
                       variant="outline"
                       onClick={() => setEditingProfile(true)}
-                      className="mt-4 h-10 min-w-32 rounded-none border-[#fb4b1f] text-[#fb4b1f] hover:bg-orange-50"
+                      className="mt-4 h-10 min-w-32 border-brand text-primary hover:bg-brand-blush"
                     >
                       {t("Edit profile")}
                     </Button>
@@ -303,7 +277,7 @@ export default function AccountOverviewPage() {
                       <Button
                         type="submit"
                         disabled={profileSaving || profileLoading}
-                        className="h-10 rounded-none bg-[#fb4b1f] text-white hover:bg-[#e64018]"
+                        className="h-10 bg-primary text-primary-foreground hover:bg-primary/90"
                       >
                         {t("Save contact information")}
                       </Button>
@@ -351,7 +325,7 @@ export default function AccountOverviewPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-medium">{defaultAddress.recipient_name}</p>
-                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                        <span className="rounded-full bg-tint-leaf px-2 py-0.5 text-[10px] font-medium text-ink-leaf ">
                           {t("Default")}
                         </span>
                       </div>
@@ -363,7 +337,7 @@ export default function AccountOverviewPage() {
                   </div>
                 </div>
               ) : (
-                <p role="status" className="mt-3 text-xs text-amber-700 dark:text-amber-300">
+                <p role="status" className="mt-3 text-xs text-ink-sun ">
                   {t("No default address is set. Choose one to display it here.")}
                 </p>
               )}
@@ -389,7 +363,7 @@ export default function AccountOverviewPage() {
           </div>
 
           {status && (
-            <p role="status" className="mt-4 flex items-center gap-2 border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
+            <p role="status" className="mt-4 flex items-center gap-2 border border-ink-leaf/30 bg-tint-leaf p-3 text-sm text-ink-leaf ">
               <CircleCheck size={16} aria-hidden="true" /> {status}
             </p>
           )}

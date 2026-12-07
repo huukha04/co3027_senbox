@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
-import { Bell, ChevronDown, LogOut, ShoppingCart, UserRound } from "lucide-react"
+import { Bell, CalendarClock, Check, CheckCheck, ChevronDown, LogOut, Scissors, ShoppingCart, Undo2, UserRound } from "lucide-react"
 import { Link, useNavigate } from "react-router-dom"
+import { SenBoxLogo } from "@/components/common/senbox-logo"
 import {
   CUSTOMER_NOTIFICATIONS_UPDATED_EVENT,
   getCustomerNotificationErrorMessage,
@@ -13,7 +14,6 @@ import type { GroomingBookingStatus } from "@/api/grooming-bookings"
 import { CART_UPDATED_EVENT, getCart } from "@/api/products"
 import { useCustomerAuth } from "@/components/common/customer-auth-context"
 import SettingsMenu from "@/components/common/settings-menu"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -70,7 +70,7 @@ const translations: PageTranslations = {
     Completed: "Completed",
   },
   vi: {
-    "Caring, delivered.": "Quan tâm, giao tận nơi.",
+    "Caring, delivered.": "Chăm sóc tận tâm, giao tận tay.",
     "Search pet food, boxes, grooming": "Tìm thức ăn, hộp quà, dịch vụ chăm sóc",
     Search: "Tìm kiếm",
     Account: "Tài khoản",
@@ -276,105 +276,138 @@ function CustomerNotifications() {
           </Button>
         }
       />
-      <PopoverContent align="end" className="w-[min(22rem,calc(100vw-1rem))] p-0">
-        <PopoverHeader className="border-b border-border p-4">
-          <PopoverTitle>{t("Notifications")}</PopoverTitle>
-          <PopoverDescription>{t("Account updates")}</PopoverDescription>
+      <PopoverContent align="end" className="w-[min(24rem,calc(100vw-1rem))] gap-0 overflow-hidden p-0">
+        <PopoverHeader className="flex-row items-center justify-between gap-3 px-4 pb-3 pt-4">
+          <div>
+            <PopoverTitle className="font-heading text-base font-bold">{t("Notifications")}</PopoverTitle>
+            <PopoverDescription className="sr-only">{t("Account updates")}</PopoverDescription>
+          </div>
+          {notifications && notifications.length > 0 && (
+            <button
+              type="button"
+              disabled={unreadCount === 0 || markingAllRead}
+              onClick={markAllRead}
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:pointer-events-none disabled:opacity-40"
+            >
+              <CheckCheck className="size-3.5" aria-hidden="true" />
+              {t("Mark all as read")}
+            </button>
+          )}
         </PopoverHeader>
         {loading ? (
-          <p className="p-4 text-sm text-muted-foreground">{t("Loading notifications...")}</p>
+          <p className="px-4 pb-4 text-sm text-muted-foreground">{t("Loading notifications...")}</p>
         ) : error ? (
-          <p role="alert" className="p-4 text-sm text-destructive">{error}</p>
+          <p role="alert" className="px-4 pb-4 text-sm text-destructive">{error}</p>
         ) : !notifications || notifications.length === 0 ? (
-          <p className="p-4 text-sm text-muted-foreground">{t("No notifications yet.")}</p>
+          <div className="grid place-items-center gap-2 px-4 pb-8 pt-4 text-center">
+            <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-muted text-muted-foreground"><Bell className="size-5" /></span>
+            <p className="text-sm text-muted-foreground">{t("No notifications yet.")}</p>
+          </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-2 border-b border-border p-3">
-              <Button
-                type="button"
-                size="sm"
-                variant={filter === "unread" ? "secondary" : "ghost"}
-                aria-pressed={filter === "unread"}
-                onClick={() => setFilter("unread")}
-              >
-                {t("Unread")} ({unreadCount})
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={filter === "read" ? "secondary" : "ghost"}
-                aria-pressed={filter === "read"}
-                onClick={() => setFilter("read")}
-              >
-                {t("Read")} ({readCount})
-              </Button>
+            <div role="tablist" className="mx-4 mb-3 grid grid-cols-2 rounded-lg bg-muted p-1 text-xs font-medium">
+              {(["unread", "read"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === value}
+                  onClick={() => setFilter(value)}
+                  className={`rounded-md px-3 py-1.5 transition-colors ${
+                    filter === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {t(value === "unread" ? "Unread" : "Read")}
+                  <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                    value === "unread" && unreadCount > 0 ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground"
+                  }`}>
+                    {value === "unread" ? unreadCount : readCount}
+                  </span>
+                </button>
+              ))}
             </div>
-            <div className="border-b border-border px-3 py-2 text-right">
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={unreadCount === 0 || markingAllRead}
-                onClick={markAllRead}
-              >
-                {t("Mark all as read")}
-              </Button>
-            </div>
-            <div className="max-h-80 divide-y divide-border overflow-y-auto">
+            <div className="max-h-96 overflow-y-auto border-t border-border">
               {visibleNotifications.length === 0 ? (
-                <p className="p-4 text-sm text-muted-foreground">
-                  {t(filter === "unread" ? "No unread notifications." : "No read notifications.")}
-                </p>
+                <div className="grid place-items-center gap-2 px-4 py-8 text-center">
+                  <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-tint-leaf text-ink-leaf"><CheckCheck className="size-5" /></span>
+                  <p className="text-sm text-muted-foreground">
+                    {t(filter === "unread" ? "No unread notifications." : "No read notifications.")}
+                  </p>
+                </div>
               ) : visibleNotifications.map((notification) => {
                 const status = payloadText(notification, "status")
+                const isGrooming = notification.type.startsWith("grooming.")
+                const bookingDate = payloadText(notification, "booking_date")
+                const startsAt = payloadText(notification, "starts_at")?.slice(0, 5)
+                const when = [
+                  bookingDate
+                    ? new Date(`${bookingDate}T12:00:00`).toLocaleDateString(language === "vi" ? "vi-VN" : "en-US", {
+                        weekday: "short",
+                        day: "2-digit",
+                        month: "2-digit",
+                      })
+                    : undefined,
+                  startsAt,
+                ].filter(Boolean).join(" · ")
+                const details = [payloadText(notification, "service_name"), payloadText(notification, "pet_name")]
+                  .filter(Boolean)
+                  .join(" · ")
+                const statusTone = status === "accepted" || status === "completed"
+                  ? "bg-tint-leaf text-ink-leaf"
+                  : status === "cancelled"
+                    ? "bg-destructive/10 text-destructive"
+                    : "bg-tint-sun text-ink-sun"
                 return (
                   <div
                     key={notification.id}
-                    className={`p-4 ${notification.is_read ? "bg-background" : "bg-orange-50/50 dark:bg-orange-950/20"}`}
+                    className={`group relative flex gap-3 border-b border-border px-4 py-3 last:border-b-0 ${
+                      notification.is_read ? "" : "bg-brand-blush/50"
+                    }`}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">
-                          {payloadText(notification, "title")
-                            ?? t(notificationTypeLabels[notification.type] ?? "Notification")}
-                        </p>
-                        {payloadText(notification, "message") && (
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {payloadText(notification, "message")}
-                          </p>
-                        )}
-                        {(payloadText(notification, "service_name") || payloadText(notification, "pet_name")) && (
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {[payloadText(notification, "service_name"), payloadText(notification, "pet_name")]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </p>
-                        )}
-                        {(payloadText(notification, "booking_date") || payloadText(notification, "starts_at")) && (
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {[payloadText(notification, "booking_date"), payloadText(notification, "starts_at")?.slice(0, 5)]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </p>
+                    <span
+                      aria-hidden="true"
+                      className={`grid size-9 shrink-0 place-items-center rounded-full ${
+                        isGrooming ? "bg-tint-lilac text-ink-lilac" : "bg-tint-sky text-ink-sky"
+                      }`}
+                    >
+                      {isGrooming ? <Scissors className="size-4" /> : <Bell className="size-4" />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className={`text-sm leading-5 ${notification.is_read ? "font-medium text-foreground/80" : "font-semibold"}`}>
+                        {payloadText(notification, "title")
+                          ?? t(notificationTypeLabels[notification.type] ?? "Notification")}
+                      </p>
+                      {payloadText(notification, "message") && (
+                        <p className="mt-0.5 text-xs text-muted-foreground">{payloadText(notification, "message")}</p>
+                      )}
+                      {details && <p className="mt-0.5 truncate text-xs text-muted-foreground">{details}</p>}
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        {when && (
+                          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                            <CalendarClock className="size-3.5" aria-hidden="true" />
+                            {when}
+                          </span>
                         )}
                         {isGroomingBookingStatus(status) && (
-                          <Badge
-                            variant={status === "pending" ? "default" : "secondary"}
-                            className="mt-2"
-                          >
+                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusTone}`}>
                             {t(bookingStatusLabels[status])}
-                          </Badge>
+                          </span>
                         )}
                       </div>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-2">
+                      {!notification.is_read && <span aria-hidden="true" className="mt-1.5 size-2 rounded-full bg-primary" />}
                       <Button
                         type="button"
-                        size="sm"
+                        size="icon"
                         variant="ghost"
-                        className="shrink-0 px-2 text-xs"
+                        className="size-7 rounded-full text-muted-foreground opacity-70 hover:opacity-100 group-hover:opacity-100"
                         disabled={savingNotificationId === notification.id}
                         onClick={() => updateReadState(notification, !notification.is_read)}
+                        aria-label={t(notification.is_read ? "Mark as unread" : "Mark as read")}
+                        title={t(notification.is_read ? "Mark as unread" : "Mark as read")}
                       >
-                        {t(notification.is_read ? "Mark as unread" : "Mark as read")}
+                        {notification.is_read ? <Undo2 className="size-3.5" /> : <Check className="size-3.5" />}
                       </Button>
                     </div>
                   </div>
@@ -414,11 +447,11 @@ export default function CustomerHeader({ activeItem }: CustomerHeaderProps) {
   }
 
   return (
-    <header className="sticky top-0 z-40 bg-background dark:bg-[#263238]">
+    <header className="sticky top-0 z-40 bg-background dark:bg-brand-ink">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:flex-nowrap">
         <Link to="/" className="min-w-36">
-          <span className="block text-xl font-extrabold leading-none text-[#fb4b1f]">SENBOX</span>
-          <span className="mt-1 block text-[10px] text-muted-foreground">{t("Caring, delivered.")}</span>
+          <SenBoxLogo className="text-2xl" />
+          <span className="mt-1 block pl-[2.3rem] text-[10px] text-muted-foreground">{t("Caring, delivered.")}</span>
         </Link>
 
         <form action="/products" className="order-3 flex w-full min-w-0 lg:order-none lg:flex-1 lg:px-8">
@@ -434,7 +467,7 @@ export default function CustomerHeader({ activeItem }: CustomerHeaderProps) {
           />
           <Button
             type="submit"
-            className="h-10 rounded-l-none bg-[#fb4b1f] px-5 text-xs text-white hover:bg-[#e64018]"
+            className="h-10 rounded-l-none bg-primary px-5 text-xs text-primary-foreground hover:bg-primary/90"
           >
             {t("Search")}
           </Button>
@@ -450,7 +483,7 @@ export default function CustomerHeader({ activeItem }: CustomerHeaderProps) {
                   <Button
                     type="button"
                     variant="ghost"
-                    className="h-9 shrink-0 rounded-md bg-[#fb4b1f] px-3 text-xs font-semibold text-white hover:bg-[#e64018] hover:text-white"
+                    className="h-9 shrink-0 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
                   >
                     <UserRound size={16} aria-hidden="true" />
                     {t("Account")}
@@ -481,13 +514,13 @@ export default function CustomerHeader({ activeItem }: CustomerHeaderProps) {
             <div className="flex items-center gap-2">
               <Link
                 to="/login"
-                className="inline-flex shrink-0 items-center rounded-md border border-[#fb4b1f] px-3 py-2 font-semibold text-[#fb4b1f] transition-colors hover:bg-orange-50 dark:hover:bg-orange-950/30"
+                className="inline-flex shrink-0 items-center rounded-md border border-brand px-3 py-2 font-semibold text-primary transition-colors hover:bg-brand-blush "
               >
                 {t("Login")}
               </Link>
               <Link
                 to="/register"
-                className="hidden shrink-0 items-center rounded-md bg-[#fb4b1f] px-3 py-2 font-semibold text-white transition-colors hover:bg-[#e64018] sm:inline-flex"
+                className="hidden shrink-0 items-center rounded-md bg-primary px-3 py-2 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:inline-flex"
               >
                 {t("Register")}
               </Link>
@@ -495,7 +528,7 @@ export default function CustomerHeader({ activeItem }: CustomerHeaderProps) {
           )}
           {user && <CustomerNotifications key={user.id} />}
           <SettingsMenu />
-          <Link to="/checkout" className="flex items-center gap-1.5 font-semibold text-[#fb4b1f]">
+          <Link to="/checkout" className="flex items-center gap-1.5 font-semibold text-primary">
             <ShoppingCart size={16} aria-hidden="true" />
             <span className="hidden sm:inline">{t("Cart")} · {cartCount}</span>
             <span className="sm:hidden">{cartCount}</span>
@@ -503,7 +536,7 @@ export default function CustomerHeader({ activeItem }: CustomerHeaderProps) {
         </div>
       </div>
 
-      <nav aria-label={t("Main navigation")} className="bg-[#fb4b1f] text-white dark:bg-[#263238]">
+      <nav aria-label={t("Main navigation")} className="bg-primary text-white dark:bg-brand-ink">
         <div className="mx-auto flex max-w-7xl overflow-x-auto px-4 sm:px-6">
           {navigation.map(({ label, href, activeItem: item }) => {
             const active = item === activeItem
@@ -515,8 +548,8 @@ export default function CustomerHeader({ activeItem }: CustomerHeaderProps) {
                 aria-current={active ? "page" : undefined}
                 className={`shrink-0 px-4 py-3 text-[11px] font-semibold uppercase transition-colors sm:px-6 ${
                   active
-                    ? "bg-[#263238] dark:bg-[#fb4b1f] dark:shadow-[inset_0_-3px_0_#fff]"
-                    : "hover:bg-[#e64018]"
+                    ? "bg-brand-ink dark:bg-brand dark:text-brand-ink"
+                    : "hover:bg-black/15 dark:hover:bg-white/10"
                 }`}
               >
                 {t(label)}

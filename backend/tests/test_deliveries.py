@@ -63,7 +63,7 @@ def create_order(
     amount_vnd=250_000,
     recipient_name="SenBox Customer",
     recipient_phone="0901234567",
-    shipping_address="1 Pet Street",
+    shipping_address="1 Pet Street, Phường Sài Gòn, Thành phố Hồ Chí Minh",
     subscription_cycle_number=cycle_number,
     scheduled_delivery_at=scheduled_delivery_at,
     created_at=datetime.now(timezone.utc),

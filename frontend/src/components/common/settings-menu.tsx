@@ -95,7 +95,7 @@ export default function SettingsMenu() {
       />
       <PopoverContent align="end" className="w-80 gap-4 rounded-xl border border-border p-4 shadow-xl">
         <PopoverHeader className="flex-row items-center gap-3 border-b border-border pb-3">
-          <span className="grid size-9 place-items-center rounded-lg bg-orange-50 text-[#fb4b1f]">
+          <span className="grid size-9 place-items-center rounded-lg bg-brand-blush text-primary">
             <Settings size={18} aria-hidden="true" />
           </span>
           <div>
@@ -138,7 +138,7 @@ export default function SettingsMenu() {
               }
             }}
           >
-            <SelectTrigger id="settings-language" aria-label={t("Language")} className="h-9 w-36 shrink-0 bg-background">
+            <SelectTrigger id="settings-language" aria-label={t("Language")} className="h-9 w-36 shrink-0 bg-card">
               <SelectValue>
                 {language === "vi" ? (
                   <>

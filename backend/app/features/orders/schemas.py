@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
+from app.shared.delivery_area import require_supported_delivery_address
+
 
 OrderType = Literal["RETAIL", "SUBSCRIPTION", "MIXED", "GROOMING"]
 PaymentMethod = Literal["PAYOS", "COD"]
@@ -34,6 +36,11 @@ class CheckoutCreateRequest(BaseModel):
   recipient_name: str | None = Field(default=None, min_length=2, max_length=120)
   recipient_phone: str | None = Field(default=None, min_length=9, max_length=32)
   shipping_address: str | None = Field(default=None, min_length=5, max_length=1000)
+
+  @field_validator("shipping_address")
+  @classmethod
+  def require_delivery_area(cls, value: str | None) -> str | None:
+    return require_supported_delivery_address(value)
   pet_id: UUID | None = None
   pet_name: str | None = Field(default=None, min_length=1, max_length=50)
   subscription_frequency_days: SubscriptionFrequencyRequest | None = None
@@ -79,6 +86,11 @@ class OrderCreateRequest(BaseModel):
   recipient_name: str | None = Field(default=None, min_length=2, max_length=120)
   recipient_phone: str | None = Field(default=None, min_length=9, max_length=32)
   shipping_address: str | None = Field(default=None, min_length=5, max_length=1000)
+
+  @field_validator("shipping_address")
+  @classmethod
+  def require_delivery_area(cls, value: str | None) -> str | None:
+    return require_supported_delivery_address(value)
   grooming_booking_id: UUID | None = None
   pet_id: UUID | None = None
   pet_name: str | None = Field(default=None, min_length=1, max_length=50)

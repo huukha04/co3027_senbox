@@ -1,3 +1,4 @@
+import type { SortDirection } from "@/api/pagination"
 import axios from "axios"
 import axiosInstance from "@/api/axiosInstance"
 
@@ -57,7 +58,11 @@ export type InventoryFilters = {
   q: string
   stock_filter: "all" | "low" | "out"
   low_stock_threshold: number
+  sort_by?: InventorySortKey
+  sort_dir?: SortDirection
 }
+
+export type InventorySortKey = "name" | "category" | "on_hand" | "reserved" | "available"
 
 export async function getAdminInventory(
   filters: InventoryFilters,

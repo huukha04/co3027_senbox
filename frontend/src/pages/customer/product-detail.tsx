@@ -3,11 +3,14 @@ import { ArrowLeft, BadgeCheck, Minus, Plus, ShoppingCart } from "lucide-react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { addToCart, formatVnd, getProduct, type Product } from "@/api/products"
 import { useLanguage, useTranslations, type PageTranslations } from "@/components/common/language-context"
+import { absoluteUrl, breadcrumbJsonLd, useSeo } from "@/components/common/seo"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 
 const translations: PageTranslations = {
   en: {
+    "Product details": "Product details",
+    "{name} by {brand}: {price}. Authentic product from SenBox, delivered in Ho Chi Minh City.": "{name} by {brand}: {price}. Authentic product from SenBox, delivered in Ho Chi Minh City.",
     "Back to shop": "Back to shop",
     "Loading product...": "Loading product...",
     "Product not found.": "Product not found.",
@@ -24,6 +27,8 @@ const translations: PageTranslations = {
     "Create a personalized box": "Create a personalized box",
   },
   vi: {
+    "Product details": "Chi tiết sản phẩm",
+    "{name} by {brand}: {price}. Authentic product from SenBox, delivered in Ho Chi Minh City.": "{name} của {brand}: {price}. Hàng chính hãng từ SenBox, giao tại TP. Hồ Chí Minh.",
     "Back to shop": "Quay lại cửa hàng",
     "Loading product...": "Đang tải sản phẩm...",
     "Product not found.": "Không tìm thấy sản phẩm.",
@@ -52,6 +57,45 @@ export default function ProductDetailPage() {
   const [error, setError] = useState("")
   const [quantity, setQuantity] = useState(1)
   const [added, setAdded] = useState(false)
+  useSeo(product
+    ? {
+        title: product.name,
+        description: product.description
+          || t("{name} by {brand}: {price}. Authentic product from SenBox, delivered in Ho Chi Minh City.", {
+            name: product.name,
+            brand: product.brand,
+            price: formatVnd(product.price_vnd),
+          }),
+        path: `/products/${product.slug}`,
+        image: product.image_url,
+        type: "product",
+        jsonLd: [
+          {
+            "@context": "https://schema.org",
+            "@type": "Product",
+            name: product.name,
+            description: product.description,
+            image: product.image_url ? [absoluteUrl(product.image_url)] : undefined,
+            sku: product.id,
+            brand: { "@type": "Brand", name: product.brand },
+            category: product.category,
+            offers: {
+              "@type": "Offer",
+              url: absoluteUrl(`/products/${product.slug}`),
+              priceCurrency: "VND",
+              price: product.price_vnd,
+              availability: product.stock_quantity > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+              itemCondition: "https://schema.org/NewCondition",
+            },
+          },
+          breadcrumbJsonLd([
+            { name: "SenBox", path: "/" },
+            { name: product.category, path: `/products?category=${encodeURIComponent(product.category)}` },
+            { name: product.name, path: `/products/${product.slug}` },
+          ]),
+        ],
+      }
+    : { title: t("Product details"), description: "", noindex: !loading })
 
   async function load() {
     setLoading(true)
@@ -90,7 +134,7 @@ export default function ProductDetailPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
-      <Link to="/products" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-[#fb4b1f]">
+      <Link to="/products" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary">
         <ArrowLeft className="size-4" /> {t("Back to shop")}
       </Link>
       <div className="mt-5 grid gap-8 lg:grid-cols-2">
@@ -100,14 +144,14 @@ export default function ProductDetailPage() {
           ) : <div className="grid h-full place-items-center text-7xl" aria-hidden="true">🐾</div>}
         </div>
         <div className="space-y-5">
-          <p className="text-xs font-bold uppercase tracking-widest text-[#fb4b1f]">{product.brand || product.category}</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-primary">{product.brand || product.category}</p>
           <h1 className="text-3xl font-bold">{product.name}</h1>
           <p className="text-2xl font-bold">{formatVnd(product.price_vnd)}</p>
-          <p className={`text-sm ${available ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"}`}>
+          <p className={`text-sm ${available ? "text-ink-leaf " : "text-muted-foreground"}`}>
             {available ? `${t("In stock")} · ${product.stock_quantity}` : t("Out of stock")}
           </p>
-          <Card className="flex items-start gap-3 border-emerald-200 bg-emerald-50 p-4 shadow-none dark:border-emerald-900 dark:bg-emerald-950/30">
-            <BadgeCheck className="mt-0.5 size-5 shrink-0 text-emerald-700 dark:text-emerald-300" />
+          <Card className="flex items-start gap-3 border-ink-leaf/30 bg-tint-leaf p-4 shadow-none ">
+            <BadgeCheck className="mt-0.5 size-5 shrink-0 text-ink-leaf " />
             <div>
               <p className="font-semibold">{t("Authenticity guaranteed")}</p>
               <p className="mt-1 text-xs text-muted-foreground">{product.brand || "SenBox"} · {product.category || t("Authenticity guaranteed")}</p>
@@ -122,16 +166,16 @@ export default function ProductDetailPage() {
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Button disabled={!available} onClick={() => addProduct(false)} className="h-12 rounded-none bg-[#fb4b1f] text-white hover:bg-[#e64018]">
+            <Button disabled={!available} onClick={() => addProduct(false)} className="h-12 bg-primary text-primary-foreground hover:bg-primary/90">
               <ShoppingCart className="mr-2 size-4" />{added ? t("Added to cart") : t("Add to cart")}
             </Button>
-            <Button disabled={!available} variant="outline" onClick={() => addProduct(true)} className="h-12 rounded-none border-[#fb4b1f] text-[#fb4b1f]">{t("Buy now")}</Button>
+            <Button disabled={!available} variant="outline" onClick={() => addProduct(true)} className="h-12 border-brand text-primary">{t("Buy now")}</Button>
           </div>
           <section className="border-t border-border pt-5">
             <h2 className="font-bold">{t("Description")}</h2>
             <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{product.description || product.name}</p>
           </section>
-          <Link to="/pet-box" className="text-sm font-semibold text-[#fb4b1f]">{t("Create a personalized box")} →</Link>
+          <Link to="/pet-box" className="text-sm font-semibold text-primary">{t("Create a personalized box")} →</Link>
         </div>
       </div>
     </div>

@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none">
+  <!-- ground shadow -->
+  <ellipse cx="200" cy="238" rx="150" ry="10" fill="#263238" opacity=".08"/>
+
+  <!-- tub feet -->
+  <rect x="118" y="220" width="22" height="16" rx="6" fill="#263238"/>
+  <rect x="260" y="220" width="22" height="16" rx="6" fill="#263238"/>
+
+  <!-- dog -->
+  <ellipse cx="152" cy="128" rx="17" ry="32" transform="rotate(18 152 128)" fill="#B9845A"/>
+  <ellipse cx="248" cy="128" rx="17" ry="32" transform="rotate(-18 248 128)" fill="#B9845A"/>
+  <circle cx="200" cy="130" r="52" fill="#E8B98A"/>
+  <ellipse cx="200" cy="152" rx="26" ry="19" fill="#F7DFC6"/>
+  <path d="M176 120q6-6 12 0M212 120q6-6 12 0" stroke="#263238" stroke-width="4" stroke-linecap="round"/>
+  <ellipse cx="200" cy="144" rx="8" ry="6" fill="#263238"/>
+  <path d="M192 157q8 7 16 0" stroke="#263238" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="172" cy="140" rx="7" ry="4" fill="#FB4B1F" opacity=".25"/>
+  <ellipse cx="228" cy="140" rx="7" ry="4" fill="#FB4B1F" opacity=".25"/>
+
+  <!-- foam on head -->
+  <g fill="#fff" stroke="#BFE0F5" stroke-width="2">
+    <circle cx="160" cy="96" r="10"/>
+    <circle cx="178" cy="82" r="15"/>
+    <circle cx="202" cy="74" r="18"/>
+    <circle cx="226" cy="84" r="14"/>
+    <circle cx="242" cy="98" r="9"/>
+  </g>
+
+  <!-- tub -->
+  <rect x="102" y="176" width="196" height="52" rx="18" fill="#FB4B1F"/>
+  <path d="M180 198q20 14 40 0" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  <rect x="90" y="160" width="220" height="22" rx="11" fill="#263238"/>
+  <g fill="#fff" stroke="#BFE0F5" stroke-width="2">
+    <circle cx="108" cy="160" r="11"/>
+    <circle cx="128" cy="154" r="13"/>
+    <circle cx="272" cy="154" r="13"/>
+    <circle cx="292" cy="160" r="11"/>
+  </g>
+  <ellipse cx="166" cy="162" rx="15" ry="10" fill="#E8B98A"/>
+  <ellipse cx="234" cy="162" rx="15" ry="10" fill="#E8B98A"/>
+
+  <!-- scissors -->
+  <g stroke="#263238" stroke-width="4" stroke-linecap="round">
+    <circle cx="52" cy="112" r="9"/>
+    <circle cx="52" cy="140" r="9"/>
+    <path d="M60 116l38-20M60 136l38-40"/>
+  </g>
+
+  <!-- comb -->
+  <g transform="rotate(-20 340 90)">
+    <rect x="310" y="78" width="62" height="12" rx="6" fill="#2E8B6E"/>
+    <path d="M318 90v14M328 90v14M338 90v14M348 90v14M358 90v14M366 90v12" stroke="#2E8B6E" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- water drops and bubbles -->
+  <path d="M96 52c-6 9-9 14-9 18a9 9 0 0 0 18 0c0-4-3-9-9-18Z" fill="#4AA3DF" opacity=".8"/>
+  <path d="M312 140c-5 7-7 11-7 14a7 7 0 0 0 14 0c0-3-2-7-7-14Z" fill="#4AA3DF" opacity=".7"/>
+  <circle cx="276" cy="44" r="10" fill="#fff" stroke="#BFE0F5" stroke-width="2"/>
+  <circle cx="300" cy="26" r="6" fill="#fff" stroke="#BFE0F5" stroke-width="2"/>
+  <circle cx="132" cy="36" r="7" fill="#fff" stroke="#BFE0F5" stroke-width="2"/>
+
+  <!-- accents -->
+  <path d="M352 182c-3-6-14-4-12 4 1 5 12 11 12 11s11-6 12-11c2-8-9-10-12-4Z" fill="#FB4B1F" opacity=".75"/>
+  <path d="M40 190l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="#F2A541"/>
+  <path d="M362 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#F2A541"/>
+</svg>

@@ -35,6 +35,8 @@ def list_admin_orders(
     "DELIVERED",
     "CANCELLED",
   ] = Query(default="all"),
+  sort_by: Literal["created_at", "order_code", "customer", "type", "status", "amount"] = Query(default="created_at"),
+  sort_dir: Literal["asc", "desc"] = Query(default="desc"),
   _current_admin: Admin = Depends(get_current_admin),
   db: Session = Depends(get_db),
 ):
@@ -44,6 +46,8 @@ def list_admin_orders(
     query=q.strip(),
     order_type_filter=order_type_filter,
     status_filter=status_filter,
+    sort_by=sort_by,
+    sort_dir=sort_dir,
   )
   return {
     **page,

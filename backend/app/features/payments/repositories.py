@@ -4,6 +4,7 @@ from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.shared.sorting import SortDirection, sort_clauses
 from app.features.auth.models import User
 from app.features.orders.models import Order
 from app.features.payments.models import Payment
@@ -42,7 +43,17 @@ class AdminTransactionRepository:
     offset: int,
     query: str = "",
     status_filter: str = "all",
+    sort_by: str = "created_at",
+    sort_dir: SortDirection = "desc",
   ) -> AdminTransactionPageResponse:
+    sort_columns = {
+      "created_at": Payment.created_at,
+      "payment_code": Payment.payment_code,
+      "customer": User.email,
+      "method": Payment.payment_method,
+      "status": Payment.status,
+      "amount": Payment.amount_vnd,
+    }
     filters = self._filters(query, status_filter)
     total = self.db.scalar(
       select(func.count(Payment.id))
@@ -54,7 +65,12 @@ class AdminTransactionRepository:
       .outerjoin(User, User.id == Payment.customer_id)
       .options(selectinload(Payment.orders))
       .where(*filters)
-      .order_by(Payment.created_at.desc(), Payment.id.desc())
+      .order_by(*sort_clauses(
+        sort_columns.get(sort_by, Payment.created_at),
+        sort_dir,
+        Payment.created_at.desc(),
+        Payment.id.desc(),
+      ))
       .offset(offset)
       .limit(limit),
     ).unique()

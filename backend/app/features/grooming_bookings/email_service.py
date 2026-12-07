@@ -7,6 +7,13 @@ from email.message import EmailMessage
 from typing import Literal
 
 from app.core.config.smtp import SMTPSetting
+from app.shared.services.email_layout import (
+  detail_rows,
+  plain_footer,
+  public_url,
+  render_email,
+  status_badge,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -54,17 +61,15 @@ def send_grooming_booking_email(
     if event == "cancelled" and cancellation_reason
     else ""
   )
-  escaped_cancellation_reason = escape(cancellation_reason or "")
-  cancellation_row = (
-    f"""
-      <tr>
-        <td style="padding: 12px 0; color: #64748b; border-top: 1px solid #e2e8f0;">Lý do hủy</td>
-        <td style="padding: 12px 0; color: #0f172a; border-top: 1px solid #e2e8f0; text-align: right;">{escaped_cancellation_reason}</td>
-      </tr>
-    """
-    if event == "cancelled" and cancellation_reason
-    else ""
-  )
+  rows = [
+    ("Thú cưng", escape(pet_name)),
+    ("Dịch vụ", escape(service_name)),
+    ("Chi nhánh", escape(branch_name)),
+    ("Ngày & giờ", f"{booking_date:%d/%m/%Y} · {starts_at:%H:%M}"),
+  ]
+  if event == "cancelled" and cancellation_reason:
+    rows.append(("Lý do hủy", escape(cancellation_reason)))
+  bookings_url = public_url("/account/overview?tab=bookings")
   message = EmailMessage()
   message["Subject"] = subject
   message["From"] = smtp_settings.email
@@ -80,69 +85,31 @@ Chi nhánh: {branch_name}
 Ngày: {booking_date:%d/%m/%Y}
 Giờ: {starts_at:%H:%M}
 {cancellation_details}
-
-Trân trọng,
-SenBox
-""",
+Xem lịch hẹn: {bookings_url}
+{plain_footer()}""",
   )
   message.add_alternative(
-    f"""\
-<!doctype html>
-<html lang="vi">
-  <body style="margin: 0; padding: 32px 12px; background: #f1f5f9; color: #1e293b; font-family: Arial, Helvetica, sans-serif;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse: collapse;">
-      <tr>
-        <td align="center">
-          <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width: 100%; max-width: 600px; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; background: #ffffff;">
-            <tr>
-              <td style="padding: 20px 24px; background: #fb4b1f; color: #ffffff;">
-                <div style="font-size: 20px; font-weight: 700;">SenBox</div>
-                <div style="margin-top: 4px; font-size: 13px;">Thông tin lịch chăm sóc thú cưng</div>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding: 28px 24px;">
-                <h1 style="margin: 0 0 16px; color: #0f172a; font-size: 21px; line-height: 1.4;">{escape(subject)}</h1>
-                <p style="margin: 0 0 12px; font-size: 15px;">Xin chào {escape(customer_name)},</p>
-                <p style="margin: 0 0 22px; color: #475569; font-size: 14px; line-height: 1.7;">
-                  Yêu cầu đặt lịch chăm sóc thú cưng của bạn <strong>{escape(booking_message)}</strong>.
-                </p>
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse: collapse; padding: 0 16px; background: #f8fafc;">
-                  <tr>
-                    <td style="padding: 12px 0; color: #64748b;">Thú cưng</td>
-                    <td style="padding: 12px 0; color: #0f172a; text-align: right; font-weight: 600;">{escape(pet_name)}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding: 12px 0; color: #64748b; border-top: 1px solid #e2e8f0;">Dịch vụ</td>
-                    <td style="padding: 12px 0; color: #0f172a; border-top: 1px solid #e2e8f0; text-align: right;">{escape(service_name)}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding: 12px 0; color: #64748b; border-top: 1px solid #e2e8f0;">Chi nhánh</td>
-                    <td style="padding: 12px 0; color: #0f172a; border-top: 1px solid #e2e8f0; text-align: right;">{escape(branch_name)}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding: 12px 0; color: #64748b; border-top: 1px solid #e2e8f0;">Ngày &amp; giờ</td>
-                    <td style="padding: 12px 0; color: #0f172a; border-top: 1px solid #e2e8f0; text-align: right; font-weight: 600;">{booking_date:%d/%m/%Y} · {starts_at:%H:%M}</td>
-                  </tr>
-                  {cancellation_row}
-                </table>
-                <p style="margin: 22px 0 0; color: #64748b; font-size: 13px; line-height: 1.6;">
-                  Cảm ơn bạn đã tin tưởng SenBox chăm sóc người bạn nhỏ của mình.
-                </p>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding: 16px 24px; border-top: 1px solid #e2e8f0; background: #f8fafc; color: #94a3b8; font-size: 12px; line-height: 1.6;">
-                Email tự động từ SenBox. Vui lòng liên hệ SenBox nếu bạn cần hỗ trợ.
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>
-""",
+    render_email(
+      preheader=f"{service_name} cho {pet_name} · {booking_date:%d/%m/%Y} {starts_at:%H:%M}",
+      title=subject,
+      greeting_name=customer_name,
+      intro=f"Yêu cầu đặt lịch chăm sóc thú cưng của bạn {booking_message}.",
+      badge=status_badge(
+        "Đã xác nhận" if event == "booking_received" else "Đã hủy",
+        "success" if event == "booking_received" else "danger",
+      ),
+      body_html=detail_rows(rows),
+      cta=(
+        ("Xem lịch hẹn", bookings_url)
+        if event == "booking_received"
+        else ("Đặt lịch mới", public_url("/grooming/book"))
+      ),
+      note=(
+        "Vui lòng đến trước giờ hẹn 10 phút. Cảm ơn bạn đã tin tưởng SenBox chăm sóc người bạn nhỏ của mình."
+        if event == "booking_received"
+        else "Rất tiếc vì sự bất tiện này. Bạn có thể đặt lại một khung giờ khác bất cứ lúc nào."
+      ),
+    ),
     subtype="html",
   )
 

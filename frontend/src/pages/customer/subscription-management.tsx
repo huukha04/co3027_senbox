@@ -10,6 +10,7 @@ import {
 import { formatVnd } from "@/api/products"
 import { useLanguage, useTranslations, type PageTranslations } from "@/components/common/language-context"
 import { Button } from "@/components/ui/button"
+import AccountNav from "@/components/common/account-nav"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 
 const translations: PageTranslations = {
@@ -52,7 +53,7 @@ const translations: PageTranslations = {
     Resume: "Resume",
     Cancel: "Cancel",
     "Pay next cycle": "Pay next cycle",
-    "Renewals use PayOS and require manual payment.": "Renewals use PayOS and require manual payment.",
+    "Renewals are paid manually by QR bank transfer.": "Renewals are paid manually by QR bank transfer.",
     "Loading...": "Loading...",
     "Payment due": "Payment due",
     "Open order": "Open order",
@@ -97,7 +98,7 @@ const translations: PageTranslations = {
     Resume: "Tiếp tục",
     Cancel: "Hủy gói",
     "Pay next cycle": "Thanh toán kỳ tiếp theo",
-    "Renewals use PayOS and require manual payment.": "Các kỳ gia hạn dùng PayOS và cần thanh toán thủ công.",
+    "Renewals are paid manually by QR bank transfer.": "Các kỳ gia hạn được thanh toán thủ công bằng chuyển khoản QR.",
     "Loading...": "Đang tải...",
     "Payment due": "Đến hạn thanh toán",
     "Open order": "Mở đơn hàng",
@@ -105,13 +106,6 @@ const translations: PageTranslations = {
   },
 }
 
-const accountNavigation = [
-  { label: "Overview", to: "/account" },
-  { label: "Subscriptions", to: "/account/subscriptions" },
-  { label: "Pet profiles", to: "/account/pets" },
-  { label: "Address", to: "/account/addresses" },
-  { label: "Payment method", to: "/account/payment-methods" },
-] as const
 
 const statusKey: Record<CustomerSubscription["status"], string> = {
   ACTIVE: "Active",
@@ -183,31 +177,8 @@ export default function SubscriptionManagementPage() {
         <h1 className="text-3xl font-bold tracking-tight">{t("My Account")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("Manage your recurring pet boxes.")}</p>
       </div>
-      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[210px_1fr]">
-        <nav aria-label={t("My account")}>
-          <Card className="border-border bg-card p-3 shadow-none">
-            <h2 className="px-2 py-2 text-xs font-medium uppercase text-muted-foreground">{t("My account")}</h2>
-            <div className="mt-1 space-y-1">
-              {accountNavigation.map((item) => {
-                const active = item.label === "Subscriptions"
-                return (
-                  <Link
-                    key={item.label}
-                    to={item.to}
-                    aria-current={active ? "page" : undefined}
-                    className={`flex min-h-10 items-center border px-3 text-sm transition ${
-                      active
-                        ? "border-[#fb4b1f] bg-orange-50 font-medium text-[#fb4b1f] dark:bg-orange-950/30"
-                        : "border-border hover:border-[#fb4b1f] hover:text-[#fb4b1f]"
-                    }`}
-                  >
-                    {t(item.label)}
-                  </Link>
-                )
-              })}
-            </div>
-          </Card>
-        </nav>
+      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[250px_1fr]">
+        <AccountNav active="Subscriptions" />
 
         <main className="min-w-0">
           <Card className="border-border bg-card p-5 shadow-none">
@@ -223,7 +194,7 @@ export default function SubscriptionManagementPage() {
                 <div className="rounded-lg border border-dashed border-border p-10 text-center">
                   <PackageCheck className="mx-auto size-9 text-muted-foreground" />
                   <p className="mt-3 font-semibold">{t("No subscriptions yet.")}</p>
-                  <Button render={<Link to="/pet-box" />} className="mt-4 rounded-lg bg-[#fb4b1f] text-white hover:bg-[#e64018]">{t("Create a pet box")}</Button>
+                  <Button render={<Link to="/pet-box" />} className="mt-4 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90">{t("Create a pet box")}</Button>
                 </div>
               ) : (
                 <div className="grid gap-5">
@@ -235,7 +206,7 @@ export default function SubscriptionManagementPage() {
                           <div className="flex flex-wrap items-center gap-3">
                             <h2 className="text-xl font-bold">{subscription.pet_name}</h2>
                             <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold">{t(statusKey[subscription.status])}</span>
-                            {due && subscription.status === "ACTIVE" && <span className="flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-300"><CircleAlert className="size-4" />{t("Payment due")}</span>}
+                            {due && subscription.status === "ACTIVE" && <span className="flex items-center gap-1 text-xs font-semibold text-ink-sun "><CircleAlert className="size-4" />{t("Payment due")}</span>}
                           </div>
                           <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
                             <CalendarClock className="size-4" />
@@ -248,12 +219,12 @@ export default function SubscriptionManagementPage() {
                           <div className="mt-2 divide-y divide-border border-y border-border">
                             {subscription.items.map((item) => (
                               <div key={item.product_id} className="flex justify-between gap-4 py-2 text-sm">
-                                <Link to={`/products/${encodeURIComponent(item.slug)}`} className="hover:text-[#fb4b1f]">{item.name} × {item.quantity}</Link>
+                                <Link to={`/products/${encodeURIComponent(item.slug)}`} className="hover:text-primary">{item.name} × {item.quantity}</Link>
                                 <span className="shrink-0">{formatVnd(item.unit_price_vnd * item.quantity)}</span>
                               </div>
                             ))}
                           </div>
-                          <p className="mt-3 text-xs text-muted-foreground">{t("Renewals use PayOS and require manual payment.")}</p>
+                          <p className="mt-3 text-xs text-muted-foreground">{t("Renewals are paid manually by QR bank transfer.")}</p>
                         </div>
                         <div className="flex flex-col gap-2 lg:pt-1">
                           {(subscription.status === "PAYMENT_FAILED" || (due && ["ACTIVE", "RENEWAL_DUE"].includes(subscription.status))) && (
@@ -271,7 +242,7 @@ export default function SubscriptionManagementPage() {
                                   <option value={12}>{t("12 cycles")}</option>
                                 </select>
                               </label>
-                              <Button disabled={busyId === subscription.id} onClick={() => void renew(subscription)} className="rounded-lg bg-[#fb4b1f] text-white hover:bg-[#e64018]">{busyId === subscription.id ? t("Loading...") : t("Pay next cycle")}</Button>
+                              <Button disabled={busyId === subscription.id} onClick={() => void renew(subscription)} className="rounded-lg bg-primary text-primary-foreground hover:bg-primary/90">{busyId === subscription.id ? t("Loading...") : t("Pay next cycle")}</Button>
                             </>
                           )}
                           {subscription.status === "ACTIVE" && (

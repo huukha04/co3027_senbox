@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from typing import Literal
 from app.core.database import get_db
 from app.features.admins.dependencies import get_current_admin
 from app.features.admins.models import Admin
@@ -25,6 +26,8 @@ def list_admin_transactions(
     default="all",
     pattern=r"^(all|PENDING|PAID|FAILED)$",
   ),
+  sort_by: Literal["created_at", "payment_code", "customer", "method", "status", "amount"] = Query(default="created_at"),
+  sort_dir: Literal["asc", "desc"] = Query(default="desc"),
   _current_admin: Admin = Depends(get_current_admin),
   db: Session = Depends(get_db),
 ):
@@ -33,6 +36,8 @@ def list_admin_transactions(
     offset=offset,
     query=q.strip(),
     status_filter=status_filter,
+    sort_by=sort_by,
+    sort_dir=sort_dir,
   )
 
 

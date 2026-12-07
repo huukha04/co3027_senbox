@@ -1,3 +1,4 @@
+import { Check, HandCoins, QrCode } from "lucide-react"
 import { useEffect, useMemo, useState, type FormEvent } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { createCheckoutFromCart, getSavedPaymentIdFromError } from "@/api/orders"
@@ -35,14 +36,17 @@ const translations: PageTranslations = {
     "Phone number": "Phone number",
     "Shipping address": "Shipping address",
     "Payment method": "Payment method",
-    "Pay securely with PayOS": "Pay securely with PayOS",
+    "QR bank transfer": "QR bank transfer",
     "Cash on delivery": "Cash on delivery",
-    "PayOS subscription renewals are paid manually each cycle.": "PayOS subscription renewals are paid manually each cycle.",
+    "Subscription renewals are paid manually by QR bank transfer each cycle.": "Subscription renewals are paid manually by QR bank transfer each cycle.",
     "Your pet profile must be saved before checking out a subscription box.": "Your pet profile must be saved before checking out a subscription box.",
     "Order summary": "Order summary",
     "Subtotal": "Subtotal",
     "Shipping": "Shipping",
-    "Calculated at checkout": "Calculated at checkout",
+    "Free": "Free",
+    "Scan the QR code with any banking app. Payment is confirmed automatically.": "Scan the QR code with any banking app. Payment is confirmed automatically.",
+    "Pay in cash when your order arrives.": "Pay in cash when your order arrives.",
+    "Free delivery within Ho Chi Minh City for now.": "Free delivery within Ho Chi Minh City for now.",
     "Total": "Total",
     "Place order": "Place order",
     "Creating order...": "Creating order...",
@@ -70,14 +74,17 @@ const translations: PageTranslations = {
     "Phone number": "Số điện thoại",
     "Shipping address": "Địa chỉ giao hàng",
     "Payment method": "Phương thức thanh toán",
-    "Pay securely with PayOS": "Thanh toán an toàn qua PayOS",
+    "QR bank transfer": "Chuyển khoản QR",
     "Cash on delivery": "Thanh toán khi nhận hàng",
-    "PayOS subscription renewals are paid manually each cycle.": "Gói PayOS cần thanh toán thủ công mỗi kỳ.",
+    "Subscription renewals are paid manually by QR bank transfer each cycle.": "Gói định kỳ được gia hạn thủ công bằng chuyển khoản QR mỗi kỳ.",
     "Your pet profile must be saved before checking out a subscription box.": "Cần lưu hồ sơ thú cưng trước khi thanh toán hộp định kỳ.",
     "Order summary": "Tóm tắt đơn hàng",
     "Subtotal": "Tạm tính",
     "Shipping": "Phí vận chuyển",
-    "Calculated at checkout": "Tính khi xác nhận đơn",
+    "Free": "Miễn phí",
+    "Scan the QR code with any banking app. Payment is confirmed automatically.": "Quét mã QR bằng ứng dụng ngân hàng bất kỳ. Thanh toán được xác nhận tự động.",
+    "Pay in cash when your order arrives.": "Trả tiền mặt khi nhận hàng.",
+    "Free delivery within Ho Chi Minh City for now.": "Hiện SenBox miễn phí giao hàng trong TP. Hồ Chí Minh.",
     "Total": "Tổng cộng",
     "Place order": "Đặt hàng",
     "Creating order...": "Đang tạo đơn...",
@@ -187,8 +194,8 @@ export default function CartCheckoutPage() {
         <Card className="mt-8 border-dashed border-border p-10 text-center shadow-none">
           <p className="text-lg font-semibold">{t("Your cart is empty.")}</p>
           <div className="mt-5 flex justify-center gap-3">
-            <Button render={<Link to="/products" />} className="rounded-none bg-[#fb4b1f] text-white hover:bg-[#e64018]">{t("Explore products")}</Button>
-            <Button render={<Link to="/pet-box" />} variant="outline" className="rounded-none">{t("Create a pet box")}</Button>
+            <Button render={<Link to="/products" />} className="bg-primary text-primary-foreground hover:bg-primary/90">{t("Explore products")}</Button>
+            <Button render={<Link to="/pet-box" />} variant="outline">{t("Create a pet box")}</Button>
           </div>
         </Card>
       ) : (
@@ -203,7 +210,7 @@ export default function CartCheckoutPage() {
                       ? <img src={item.imageUrl} alt="" className="size-20 object-cover" />
                       : <div className="grid size-20 place-items-center bg-muted text-2xl">🐾</div>}
                     <div className="min-w-0 flex-1">
-                      <Link to={`/products/${encodeURIComponent(item.slug)}`} className="font-semibold hover:text-[#fb4b1f]">{item.name}</Link>
+                      <Link to={`/products/${encodeURIComponent(item.slug)}`} className="font-semibold hover:text-primary">{item.name}</Link>
                       <p className="mt-1 text-sm text-muted-foreground">{formatVnd(item.priceVnd)}</p>
                       <div className="mt-2 flex items-center gap-2">
                         <Input
@@ -253,14 +260,36 @@ export default function CartCheckoutPage() {
               <h2 className="text-lg font-bold">{t("Payment method")}</h2>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {([
-                  ["PAYOS", t("Pay securely with PayOS")],
-                  ["COD", t("Cash on delivery")],
-                ] as const).map(([method, label]) => (
-                  <label key={method} className={`flex cursor-pointer items-center gap-3 border p-4 ${paymentMethod === method ? "border-[#fb4b1f] bg-orange-50 dark:bg-orange-950/20" : "border-border"}`}>
-                    <input type="radio" name="payment" value={method} checked={paymentMethod === method} onChange={() => setPaymentMethod(method)} />
-                    <span className="text-sm font-medium">{label}</span>
-                  </label>
-                ))}
+                  ["PAYOS", t("QR bank transfer"), t("Scan the QR code with any banking app. Payment is confirmed automatically."), QrCode, "bg-tint-sky text-ink-sky"],
+                  ["COD", t("Cash on delivery"), t("Pay in cash when your order arrives."), HandCoins, "bg-tint-sun text-ink-sun"],
+                ] as const).map(([method, label, description, Icon, tone]) => {
+                  const checked = paymentMethod === method
+                  return (
+                    <label
+                      key={method}
+                      className={`relative flex cursor-pointer items-start gap-3 rounded-xl border bg-card p-4 transition ${
+                        checked ? "border-brand shadow-sm ring-1 ring-brand" : "border-border hover:border-brand/60"
+                      }`}
+                    >
+                      <input type="radio" name="payment" value={method} checked={checked} onChange={() => setPaymentMethod(method)} className="sr-only" />
+                      <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-lg ${tone}`}>
+                        <Icon className="size-5" />
+                      </span>
+                      <span className="min-w-0 pr-6">
+                        <span className="block text-sm font-semibold">{label}</span>
+                        <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">{description}</span>
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={`absolute right-3 top-3 grid size-5 place-items-center rounded-full border-2 ${
+                          checked ? "border-brand bg-brand text-white" : "border-border"
+                        }`}
+                      >
+                        {checked && <Check className="size-3" strokeWidth={3} />}
+                      </span>
+                    </label>
+                  )
+                })}
               </div>
             </Card>
           </div>
@@ -269,11 +298,12 @@ export default function CartCheckoutPage() {
             <h2 className="text-lg font-bold">{t("Order summary")}</h2>
             <div className="mt-5 space-y-3 text-sm">
               <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("Subtotal")}</span><span>{formatVnd(subtotal)}</span></div>
-              <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("Shipping")}</span><span>{t("Calculated at checkout")}</span></div>
+              <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("Shipping")}</span><span className="font-semibold text-ink-leaf">{t("Free")}</span></div>
+              <p className="rounded-lg bg-tint-leaf px-3 py-2 text-xs text-ink-leaf">{t("Free delivery within Ho Chi Minh City for now.")}</p>
               <div className="flex justify-between border-t border-border pt-4 text-base font-bold"><span>{t("Total")}</span><span>{formatVnd(subtotal)}</span></div>
             </div>
             {error && <p role="alert" className="mt-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
-            <Button type="submit" disabled={submitting || cart.length === 0} className="mt-5 h-11 w-full rounded-none bg-[#fb4b1f] text-white hover:bg-[#e64018]">
+            <Button type="submit" disabled={submitting || cart.length === 0} className="mt-5 h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90">
               {submitting ? t("Creating order...") : t("Place order")}
             </Button>
           </Card>

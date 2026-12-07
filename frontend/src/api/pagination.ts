@@ -4,3 +4,5 @@ export type PageResponse<T> = {
   limit: number
   offset: number
 }
+
+export type SortDirection = "asc" | "desc"

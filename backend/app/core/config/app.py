@@ -11,6 +11,8 @@ class AppSetting(CommonBaseSettings):
   debug: bool
   secret_key: str
   cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+  # Public customer site origin, used for links in emails (e.g. https://senbox.vn).
+  public_url: str = "http://localhost:5173"
   access_token_expire_minutes: int = 30
   root_admin_password: SecretStr | None = None
 

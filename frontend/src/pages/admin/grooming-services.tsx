@@ -15,7 +15,7 @@ import {
   useTranslations,
   type PageTranslations,
 } from "@/components/common/language-context"
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/common/status-badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import {
@@ -268,7 +268,7 @@ export default function GroomingServicesPage() {
           <h1 className="mt-1 text-2xl font-bold tracking-tight">{t("Service management")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("Manage grooming services and prices.")}</p>
         </div>
-        <Button type="button" onClick={openCreate} className="bg-orange-500 text-white hover:bg-orange-600">
+        <Button type="button" onClick={openCreate} className="bg-primary text-background hover:bg-primary">
           <Plus aria-hidden="true" />
           {t("Add service")}
         </Button>
@@ -309,12 +309,9 @@ export default function GroomingServicesPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="font-semibold">{service.name}</h2>
-                    <Badge className={service.status === "active"
-                      ? "border-transparent bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                      : "border-transparent bg-muted text-muted-foreground"}
-                    >
+                    <StatusBadge status={service.status === "active" ? "active" : "draft"}>
                       {t(service.status === "active" ? "Active" : "Draft")}
-                    </Badge>
+                    </StatusBadge>
                   </div>
                   <p className="mt-1 break-words text-sm text-muted-foreground">{service.description}</p>
                 </div>
@@ -459,7 +456,7 @@ export default function GroomingServicesPage() {
           </form>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>{t("Cancel")}</Button>
-            <Button type="submit" form="service-form" disabled={saving} className="bg-orange-500 text-white hover:bg-orange-600">
+            <Button type="submit" form="service-form" disabled={saving} className="bg-primary text-background hover:bg-primary">
               {saving ? t("Saving...") : t("Save service")}
             </Button>
           </DialogFooter>

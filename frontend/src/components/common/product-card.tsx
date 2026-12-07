@@ -52,24 +52,24 @@ export default function ProductCard({ product }: { product: Product }) {
         </div>
       </Link>
       <div className="space-y-2 p-3 sm:p-4">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-[#fb4b1f]">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-primary">
           {product.brand || t("Authentic product")}
         </p>
         <Link
           to={`/products/${encodeURIComponent(product.slug)}`}
-          className="line-clamp-2 min-h-10 text-sm font-semibold text-foreground hover:text-[#fb4b1f]"
+          className="line-clamp-2 min-h-10 text-sm font-semibold text-foreground hover:text-primary"
         >
           {product.name}
         </Link>
         <p className="font-bold text-foreground">{formatVnd(product.price_vnd)}</p>
-        <p className={`text-xs ${available ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"}`}>
+        <p className={`text-xs ${available ? "text-ink-leaf " : "text-muted-foreground"}`}>
           {available ? t("{count} in stock", { count: product.stock_quantity }) : t("Out of stock")}
         </p>
         <Button
           type="button"
           disabled={!available}
           onClick={addProduct}
-          className="w-full rounded-none bg-[#fb4b1f] text-white hover:bg-[#e64018]"
+          className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {added ? t("Added to cart") : available ? t("Add to cart") : t("Out of stock")}
         </Button>

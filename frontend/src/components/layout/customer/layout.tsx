@@ -1,7 +1,14 @@
 import type { ReactNode } from "react"
 import { Outlet, useLocation } from "react-router-dom"
+import { useTranslations, type PageTranslations } from "@/components/common/language-context"
+import { useSeoDefaults } from "@/components/common/seo"
 import CustomerFooter from "@/components/layout/customer/footer"
 import CustomerHeader, { type CustomerNavItem } from "@/components/layout/customer/header"
+
+const translations: PageTranslations = {
+  en: { "SenBox delivers monthly pet care boxes, authentic pet supplies, and grooming appointments across Ho Chi Minh City.": "SenBox delivers monthly pet care boxes, authentic pet supplies, and grooming appointments across Ho Chi Minh City." },
+  vi: { "SenBox delivers monthly pet care boxes, authentic pet supplies, and grooming appointments across Ho Chi Minh City.": "SenBox giao hộp chăm sóc thú cưng định kỳ, sản phẩm chính hãng và đặt lịch grooming tại TP. Hồ Chí Minh." },
+}
 
 type CustomerLayoutProps = {
   children?: ReactNode
@@ -10,6 +17,8 @@ type CustomerLayoutProps = {
 
 export default function CustomerLayout({ children, activeItem }: CustomerLayoutProps) {
   const { pathname } = useLocation()
+  const t = useTranslations(translations)
+  useSeoDefaults({ description: t("SenBox delivers monthly pet care boxes, authentic pet supplies, and grooming appointments across Ho Chi Minh City.") })
   const navigationItems: Array<{ path: string; item: CustomerNavItem }> = [
     { path: "/pet-box", item: "Pet Box" },
     { path: "/pet-profile", item: "Pet Box" },

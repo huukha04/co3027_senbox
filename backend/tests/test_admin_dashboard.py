@@ -118,7 +118,7 @@ def test_dashboard_summary_aggregates_operations_and_sales(
     GroomingBranch(
       id=branch_id,
       name="Dashboard branch",
-      address="Test address",
+      address="Test address, Thành phố Hồ Chí Minh",
       phone="0901234567",
       is_active=True,
     ),

@@ -9,7 +9,7 @@ import {
 } from "@/api/admin-transactions"
 import { formatVnd } from "@/api/products"
 import { useLanguage, useTranslations, type PageTranslations } from "@/components/common/language-context"
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/common/status-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -92,12 +92,6 @@ const statusLabels: Record<AdminTransactionStatus, string> = {
   FAILED: "Failed",
 }
 
-function statusVariant(status: string) {
-  if (status === "PAID") return "default" as const
-  if (status === "FAILED") return "destructive" as const
-  return "outline" as const
-}
-
 export default function TransactionDetailPage() {
   const { transactionId = "" } = useParams()
   const { language } = useLanguage()
@@ -169,7 +163,7 @@ export default function TransactionDetailPage() {
           </Button>
           <h1 className="text-2xl font-bold">{t("Transaction details")}</h1>
         </div>
-        <Badge variant={statusVariant(transaction.status)}>{t(paymentStatus)}</Badge>
+        <StatusBadge status={transaction.status}>{t(paymentStatus)}</StatusBadge>
       </header>
 
       <p className="text-sm text-muted-foreground">

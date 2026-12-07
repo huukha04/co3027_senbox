@@ -25,6 +25,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
+import { StatusBadge } from "@/components/common/status-badge"
+import { Cat, Dog, Plus, Trash2 } from "lucide-react"
 
 const translations: PageTranslations = {
   en: {
@@ -75,6 +78,16 @@ const translations: PageTranslations = {
     "No groups configured yet.": "No groups configured yet.",
     "Loading box groups...": "Loading box groups...",
     "Delete a category": "Delete a category",
+    "Box groups": "Box groups",
+    "New group": "New group",
+    Editing: "Editing",
+    "{count} categories": "{count} categories",
+    Active: "Active",
+    Draft: "Draft",
+    "General information": "General information",
+    Essential: "Essential",
+    Optional: "Optional",
+    "Customers pick products for each category in this Box.": "Customers pick products for each category in this Box.",
   },
   vi: {
     "Box management": "Quản lý Box",
@@ -124,6 +137,16 @@ const translations: PageTranslations = {
     "No groups configured yet.": "Chưa có nhóm Box nào.",
     "Loading box groups...": "Đang tải nhóm Box...",
     "Delete a category": "Xóa danh mục",
+    "Box groups": "Nhóm Box",
+    "New group": "Nhóm mới",
+    Editing: "Đang chỉnh sửa",
+    "{count} categories": "{count} danh mục",
+    Active: "Đang bán",
+    Draft: "Bản nháp",
+    "General information": "Thông tin chung",
+    Essential: "Thiết yếu",
+    Optional: "Tùy chọn",
+    "Customers pick products for each category in this Box.": "Khách chọn sản phẩm cho từng danh mục trong Box này.",
   },
 }
 
@@ -417,227 +440,267 @@ export default function BoxManagementPage() {
     }
   }
 
+  const changeSpecies = (species: BoxGroupSpecies) => {
+    if (!draft) return
+    const compatible = (item: ProductCategory) => item.is_active
+      && (item.species === "ALL" || item.species === species)
+      && item.slot_keys.length > 0
+    setDraft({
+      ...draft,
+      species,
+      categories: draft.categories.map((category) =>
+        categories.some((item) => item.id === category.category_id && compatible(item))
+          ? category
+          : { ...category, category_id: categories.find(compatible)?.id ?? "" },
+      ),
+    })
+  }
+
+  const draftTitle = draft ? (language === "vi" ? draft.name_vi : draft.name_en) || draft.name_vi || draft.name_en : ""
+
   return (
     <div className="space-y-5">
-      <header>
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{t("Box management")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {t("Create customer-selectable box groups and organize their categories.")}
           </p>
         </div>
+        <Button type="button" className="rounded-lg" onClick={addGroup}>
+          <Plus aria-hidden="true" />
+          {t("Add group")}
+        </Button>
       </header>
 
-      {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {notice && <p role="status" className="rounded-lg bg-tint-leaf px-3 py-2 text-sm text-ink-leaf">{notice}</p>}
+      {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
       {loading ? (
         <p className="py-8 text-center text-sm text-muted-foreground">{t("Loading box groups...")}</p>
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[250px_minmax(0,1fr)]">
-          <Card className="overflow-hidden border-border p-0 shadow-none">
-            <div className="grid gap-3 border-b border-border bg-muted/30 p-3">
-              <p className="text-sm font-semibold">{t("Select a group to edit.")}</p>
-              <Button type="button" size="sm" className="w-full rounded-lg" onClick={addGroup}>
-                {t("Add group")}
-              </Button>
+        <div className="grid items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+          <Card className="gap-0 overflow-hidden border-border p-0 shadow-none">
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+              <p className="font-heading text-sm font-semibold">{t("Box groups")}</p>
+              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{groups.length}</span>
             </div>
-            <div className="max-h-[60vh] space-y-1 overflow-y-auto p-2">
+            <div className="max-h-[65vh] space-y-1 overflow-y-auto p-2">
               {groups.length === 0 && (
                 <p className="px-2 py-3 text-sm text-muted-foreground">{t("No groups configured yet.")}</p>
               )}
               {groups.map((group) => {
                 const selected = group.id === selectedGroupId
+                const SpeciesIcon = group.species === "DOG" ? Dog : Cat
                 return (
-                  <Button
+                  <button
                     key={group.id}
                     type="button"
-                    variant="ghost"
                     aria-pressed={selected}
-                    className={selected
-                      ? "h-auto min-h-10 w-full justify-start rounded-lg border-l-2 border-sky-600 bg-sky-50 px-3 py-2 text-left text-sky-900 hover:bg-sky-100 hover:text-sky-950 dark:border-sky-400 dark:bg-sky-950/50 dark:text-sky-100 dark:hover:bg-sky-950"
-                      : "h-auto min-h-10 w-full justify-start rounded-lg border-l-2 border-transparent px-3 py-2 text-left text-foreground/80 hover:bg-muted hover:text-foreground"}
                     onClick={() => chooseGroup(group)}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${selected ? "bg-brand-blush ring-1 ring-primary/30" : "hover:bg-muted"}`}
                   >
-                    <span className="min-w-0 flex-1 truncate">
-                      {group.name_vi || group.name_en}
+                    <span className={`grid size-9 shrink-0 place-items-center rounded-full ${group.species === "DOG" ? "bg-tint-sun text-ink-sun" : "bg-tint-lilac text-ink-lilac"}`}>
+                      <SpeciesIcon className="size-4" aria-hidden="true" />
                     </span>
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {group.species === "DOG" ? t("Dog") : t("Cat")}
+                    <span className="min-w-0 flex-1">
+                      <span className={`block truncate text-sm font-semibold ${selected ? "text-primary" : "text-foreground"}`}>
+                        {(language === "vi" ? group.name_vi : group.name_en) || group.name_vi || group.name_en}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {group.species === "DOG" ? t("Dog") : t("Cat")} · {t("{count} categories", { count: group.categories.length })}
+                      </span>
                     </span>
-                  </Button>
+                    <StatusBadge status={group.is_active ? "active" : "draft"} className="shrink-0">
+                      {group.is_active ? t("Active") : t("Draft")}
+                    </StatusBadge>
+                  </button>
                 )
               })}
             </div>
           </Card>
 
           {draft && (
-            <Card className="space-y-5 border-border p-5 shadow-none">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="grid gap-1.5 text-sm font-medium">
-                  {t("Species")}
-                  <select
-                    value={draft.species}
-                    onChange={(event) => {
-                      const species: BoxGroupSpecies = event.target.value === "CAT" ? "CAT" : "DOG"
-                      setDraft({
-                        ...draft,
-                        species,
-                        categories: draft.categories.map((category) => {
-                          const existingCategory = categories.find((item) =>
-                            item.id === category.category_id
-                            && item.is_active
-                            && (item.species === "ALL" || item.species === species)
-                            && item.slot_keys.length > 0,
-                          )
-                          return existingCategory
-                            ? category
-                            : {
-                                ...category,
-                                category_id: categories.find((item) =>
-                                  item.is_active
-                                  && (item.species === "ALL" || item.species === species)
-                                  && item.slot_keys.length > 0,
-                                )?.id ?? "",
-                              }
-                        }),
-                      })
-                    }}
-                    className="h-10 rounded-md border border-input bg-background px-3 text-foreground"
-                  >
-                    <option value="DOG">{t("Dog")}</option>
-                    <option value="CAT">{t("Cat")}</option>
-                  </select>
-                </label>
-                <label className="grid gap-1.5 text-sm font-medium">
-                  {t("Group name (Vietnamese)")}
-                  <Input
-                    required
-                    value={draft.name_vi}
-                    onChange={(event) => setDraft({ ...draft, name_vi: event.target.value })}
-                  />
-                </label>
-                <label className="grid gap-1.5 text-sm font-medium">
-                  {t("Short description (Vietnamese)")}
-                  <Input
-                    required
-                    maxLength={240}
-                    value={draft.description_vi}
-                    onChange={(event) => setDraft({ ...draft, description_vi: event.target.value })}
-                  />
-                </label>
-                <label className="grid gap-1.5 text-sm font-medium">
-                  {t("Short description (English)")}
-                  <Input
-                    required
-                    maxLength={240}
-                    value={draft.description_en}
-                    onChange={(event) => setDraft({ ...draft, description_en: event.target.value })}
-                  />
-                </label>
-                <label className="grid gap-1.5 text-sm font-medium">
-                  {t("Group name (English)")}
-                  <Input
-                    required
-                    value={draft.name_en}
-                    onChange={(event) => setDraft({ ...draft, name_en: event.target.value })}
-                  />
-                </label>
-                <label className="grid gap-1.5 text-sm font-medium sm:max-w-48">
-                  {t("Display order")}
-                  <Input
-                    type="number"
-                    min={0}
-                    step={1}
-                    value={draft.display_order}
-                    onChange={(event) => setDraft({
-                      ...draft,
-                      display_order: Number(event.target.value),
-                    })}
-                  />
-                </label>
-                <label className="flex items-center gap-2 text-sm font-medium sm:pt-7">
-                  <input
-                    type="checkbox"
+            <Card className="gap-0 overflow-hidden border-border p-0 shadow-none">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-brand-blush px-5 py-4">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold tracking-wide text-primary uppercase">
+                    {selectedGroupId ? t("Editing") : t("New group")}
+                  </p>
+                  <h2 className="truncate text-lg font-bold">{draftTitle || t("New group")}</h2>
+                </div>
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <Switch
                     checked={draft.is_active}
-                    onChange={(event) => setDraft({ ...draft, is_active: event.target.checked })}
+                    onCheckedChange={(checked) => setDraft({ ...draft, is_active: checked })}
                   />
                   {t("Available to customers")}
                 </label>
               </div>
 
-              <section className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="font-semibold">{t("Categories")}</h2>
-                  <Button type="button" size="sm" variant="outline" onClick={openAddCategoryDialog}>
-                    {t("Add category")}
-                  </Button>
-                </div>
-                {draft.categories.map((category, index) => {
-                  const sharedCategory = categories.find((item) => item.id === category.category_id)
-                  const categoryOverlaps = categoryOverlapsOtherEntry(
-                    category.category_id,
-                    draft.categories,
-                    categories,
-                    index,
-                  )
-                  const categoryInvalid = !isValidSharedCategory(sharedCategory, draft.species)
-                    || categoryOverlaps
-                  const categoryName = sharedCategory
-                    ? language === "vi" ? sharedCategory.name_vi : sharedCategory.name_en
-                    : t("Select a category")
-                  const productTypes = sharedCategory?.slot_keys
-                    .map((key) => t(slotLabels[key]))
-                    .join(", ")
-                  return (
-                    <div
-                      key={`${selectedGroupId ?? "new"}-${index}`}
-                      className={`grid gap-3 rounded-xl border p-3 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-center ${categoryInvalid ? "border-destructive/50 border-l-4 border-l-destructive" : "border-border border-l-4 border-l-sky-500 dark:border-l-sky-400"}`}
-                    >
-                      <div className="min-w-0">
-                        <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3">
-                          <p className="truncate text-sm font-semibold">
-                            {t("Category {number}", { number: index + 1 })} · {categoryName}
-                          </p>
-                          {productTypes && (
-                            <p className="text-xs text-muted-foreground">{productTypes}</p>
-                          )}
+              <div className="space-y-6 p-5">
+                <section className="space-y-3">
+                  <h3 className="text-sm font-semibold text-muted-foreground">{t("General information")}</h3>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      {t("Species")}
+                      <select
+                        value={draft.species}
+                        onChange={(event) => changeSpecies(event.target.value === "CAT" ? "CAT" : "DOG")}
+                        className="h-10 rounded-lg border border-input bg-background px-3 text-foreground"
+                      >
+                        <option value="DOG">{t("Dog")}</option>
+                        <option value="CAT">{t("Cat")}</option>
+                      </select>
+                    </label>
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      {t("Display order")}
+                      <Input
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={draft.display_order}
+                        onChange={(event) => setDraft({ ...draft, display_order: Number(event.target.value) })}
+                      />
+                    </label>
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      {t("Group name (Vietnamese)")}
+                      <Input
+                        required
+                        value={draft.name_vi}
+                        onChange={(event) => setDraft({ ...draft, name_vi: event.target.value })}
+                      />
+                    </label>
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      {t("Group name (English)")}
+                      <Input
+                        required
+                        value={draft.name_en}
+                        onChange={(event) => setDraft({ ...draft, name_en: event.target.value })}
+                      />
+                    </label>
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      {t("Short description (Vietnamese)")}
+                      <Input
+                        required
+                        maxLength={240}
+                        value={draft.description_vi}
+                        onChange={(event) => setDraft({ ...draft, description_vi: event.target.value })}
+                      />
+                    </label>
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      {t("Short description (English)")}
+                      <Input
+                        required
+                        maxLength={240}
+                        value={draft.description_en}
+                        onChange={(event) => setDraft({ ...draft, description_en: event.target.value })}
+                      />
+                    </label>
+                  </div>
+                </section>
+
+                <section className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-muted-foreground">
+                        {t("Categories")} ({draft.categories.length})
+                      </h3>
+                      <p className="text-xs text-muted-foreground">{t("Customers pick products for each category in this Box.")}</p>
+                    </div>
+                    <Button type="button" size="sm" variant="outline" className="rounded-lg" onClick={openAddCategoryDialog}>
+                      <Plus aria-hidden="true" />
+                      {t("Add category")}
+                    </Button>
+                  </div>
+                  {draft.categories.map((category, index) => {
+                    const sharedCategory = categories.find((item) => item.id === category.category_id)
+                    const categoryOverlaps = categoryOverlapsOtherEntry(
+                      category.category_id,
+                      draft.categories,
+                      categories,
+                      index,
+                    )
+                    const categoryInvalid = !isValidSharedCategory(sharedCategory, draft.species)
+                      || categoryOverlaps
+                    const categoryName = sharedCategory
+                      ? language === "vi" ? sharedCategory.name_vi : sharedCategory.name_en
+                      : t("Select a category")
+                    const accent = categoryInvalid
+                      ? "border-l-destructive"
+                      : category.required ? "border-l-primary" : "border-l-ink-sky"
+                    return (
+                      <div
+                        key={`${selectedGroupId ?? "new"}-${index}`}
+                        className={`space-y-3 rounded-xl border border-l-4 p-4 ${categoryInvalid ? "border-destructive/50" : "border-border"} ${accent}`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-medium text-muted-foreground">
+                                {t("Category {number}", { number: index + 1 })}
+                              </span>
+                              <StatusBadge tone={category.required ? "brand" : "neutral"}>
+                                {category.required ? t("Essential") : t("Optional")}
+                              </StatusBadge>
+                            </div>
+                            <p className="mt-1 truncate font-semibold">{categoryName}</p>
+                          </div>
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            className="rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            disabled={draft.categories.length <= 1}
+                            aria-label={t("Delete a category")}
+                            title={t("Remove")}
+                            onClick={() => removeCategory(index)}
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </Button>
                         </div>
-                        <select
-                          required
-                          value={category.category_id}
-                          aria-label={`${t("Category {number}", { number: index + 1 })}: ${t("Shared category")}`}
-                          aria-invalid={categoryInvalid}
-                          aria-describedby={categoryInvalid ? `box-category-error-${index}` : undefined}
-                          onChange={(event) => updateCategory(index, {
-                            category_id: event.target.value,
-                          })}
-                          className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
-                        >
-                          <option value="">{t("Select a category")}</option>
-                          {categories.filter((item) => {
-                            const compatible = item.is_active
-                              && (item.species === "ALL" || item.species === draft.species)
-                              && item.slot_keys.length > 0
-                            const overlaps = categoryOverlapsOtherEntry(
-                              item.id,
-                              draft.categories,
-                              categories,
-                              index,
-                            )
-                            return item.id === category.category_id || (compatible && !overlaps)
-                          })
-                            .map((item) => (
+                        {sharedCategory && sharedCategory.slot_keys.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {sharedCategory.slot_keys.map((key) => (
+                              <span key={key} className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">
+                                {t(slotLabels[key])}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                          <select
+                            required
+                            value={category.category_id}
+                            aria-label={`${t("Category {number}", { number: index + 1 })}: ${t("Shared category")}`}
+                            aria-invalid={categoryInvalid}
+                            aria-describedby={categoryInvalid ? `box-category-error-${index}` : undefined}
+                            onChange={(event) => updateCategory(index, { category_id: event.target.value })}
+                            className="h-9 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground"
+                          >
+                            <option value="">{t("Select a category")}</option>
+                            {categories.filter((item) => {
+                              const compatible = item.is_active
+                                && (item.species === "ALL" || item.species === draft.species)
+                                && item.slot_keys.length > 0
+                              const overlaps = categoryOverlapsOtherEntry(item.id, draft.categories, categories, index)
+                              return item.id === category.category_id || (compatible && !overlaps)
+                            }).map((item) => (
                               <option key={item.id} value={item.id}>
                                 {language === "vi" ? item.name_vi : item.name_en}
                               </option>
                             ))}
-                        </select>
+                          </select>
+                          <label className="flex items-center gap-2 whitespace-nowrap text-sm font-medium">
+                            <Switch
+                              size="sm"
+                              checked={category.required}
+                              onCheckedChange={(checked) => updateCategory(index, { required: checked })}
+                            />
+                            {t("Essential category")}
+                          </label>
+                        </div>
                         {categoryInvalid && (
-                          <p
-                            id={`box-category-error-${index}`}
-                            role="alert"
-                            className="mt-1 text-xs text-destructive"
-                          >
+                          <p id={`box-category-error-${index}`} role="alert" className="text-xs text-destructive">
                             {t(
                               categoryOverlaps
                                 ? "Categories in a Box cannot map to the same product type."
@@ -646,56 +709,39 @@ export default function BoxManagementPage() {
                           </p>
                         )}
                       </div>
-                      <label className="flex min-h-9 items-center gap-2 whitespace-nowrap text-sm font-medium">
-                        <input
-                          type="checkbox"
-                          checked={category.required}
-                          onChange={(event) => updateCategory(index, { required: event.target.checked })}
-                        />
-                        {t("Essential category")}
-                      </label>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        disabled={draft.categories.length <= 1}
-                        aria-label={t("Delete a category")}
-                        onClick={() => removeCategory(index)}
-                      >
-                        {t("Remove")}
-                      </Button>
-                    </div>
-                  )
-                })}
-              </section>
-              {hasInvalidCategory && (
-                <p className="text-sm text-destructive">{t("Select an active shared category compatible with this pet and mapped to a product type.")}</p>
-              )}
-              {hasMissingName && (
-                <p className="text-sm text-destructive">{t("Group names are required.")}</p>
-              )}
-              {hasMissingDescription && (
-                <p className="text-sm text-destructive">{t("Group descriptions are required.")}</p>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  disabled={saving || hasInvalidCategory || hasMissingName || hasMissingDescription}
-                  onClick={() => void saveGroup()}
-                >
-                  {saving ? t("Saving...") : t("Save")}
-                </Button>
-                {selectedGroupId && (
+                    )
+                  })}
+                </section>
+              </div>
+
+              <div className="space-y-3 border-t border-border bg-muted/30 px-5 py-4">
+                {hasInvalidCategory && (
+                  <p className="text-sm text-destructive">{t("Select an active shared category compatible with this pet and mapped to a product type.")}</p>
+                )}
+                {hasMissingName && <p className="text-sm text-destructive">{t("Group names are required.")}</p>}
+                {hasMissingDescription && <p className="text-sm text-destructive">{t("Group descriptions are required.")}</p>}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {selectedGroupId ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      disabled={saving}
+                      onClick={() => void deleteGroup()}
+                    >
+                      <Trash2 aria-hidden="true" />
+                      {t("Delete group")}
+                    </Button>
+                  ) : <span />}
                   <Button
                     type="button"
-                    variant="destructive"
-                    disabled={saving}
-                    onClick={() => void deleteGroup()}
+                    className="rounded-lg"
+                    disabled={saving || hasInvalidCategory || hasMissingName || hasMissingDescription}
+                    onClick={() => void saveGroup()}
                   >
-                    {t("Delete group")}
+                    {saving ? t("Saving...") : t("Save")}
                   </Button>
-                )}
+                </div>
               </div>
             </Card>
           )}

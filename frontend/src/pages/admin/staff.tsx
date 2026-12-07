@@ -143,7 +143,7 @@ export default function StaffPage() {
       )}
 
       {error && <p role="alert" className="text-sm text-destructive">{t(error)}</p>}
-      {notice && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{notice}</p>}
+      {notice && <p role="status" className="text-sm text-ink-leaf ">{notice}</p>}
 
       <Card>
         <CardHeader>
@@ -171,7 +171,7 @@ export default function StaffPage() {
                       <td className="py-3 pr-4">{member.email ?? "—"}</td>
                       <td className="py-3">
                         <span className={member.active_at
-                          ? "text-sm font-medium text-sky-700 dark:text-sky-300"
+                          ? "text-sm font-medium text-ink-sky "
                           : "text-sm text-muted-foreground"}
                         >
                           {member.active_at ? t("Active") : t("Inactive")}

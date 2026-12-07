@@ -1,6 +1,7 @@
+import AccountNav from "@/components/common/account-nav"
+import { VnAddressInput } from "@/components/common/vn-address-input"
 import { useCallback, useEffect, useState, type SubmitEvent } from "react"
 import { CircleCheck, MapPin, Pencil, Plus, Trash2 } from "lucide-react"
-import { Link } from "react-router-dom"
 import {
   createCustomerAddress,
   deleteCustomerAddress,
@@ -138,13 +139,6 @@ const emptyAddressForm: AddressFormState = {
   is_default: false,
 }
 
-const navigation = [
-  { label: "Overview", to: "/account" },
-  { label: "Subscriptions", to: "/account/subscriptions" },
-  { label: "Pet profiles", to: "/account/pets" },
-  { label: "Address", to: "/account/addresses" },
-  { label: "Payment method", to: "/account/payment-methods" },
-] as const
 
 export default function AccountAddressesPage() {
   const t = useTranslations(translations)
@@ -299,28 +293,8 @@ export default function AccountAddressesPage() {
         <p className="mt-1 text-sm text-muted-foreground">{t("Manage your saved delivery addresses.")}</p>
       </div>
 
-      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[210px_1fr]">
-        <nav aria-label={t("My account")}>
-          <Card className="border-border bg-card p-3 shadow-none">
-            <h2 className="px-2 py-2 text-xs font-medium uppercase text-muted-foreground">{t("My account")}</h2>
-            <div className="mt-1 space-y-1">
-              {navigation.map((item) => (
-                <Link
-                  key={item.label}
-                  to={item.to}
-                  aria-current={item.label === "Address" ? "page" : undefined}
-                  className={`flex min-h-10 items-center border px-3 text-sm transition ${
-                    item.label === "Address"
-                      ? "border-[#fb4b1f] bg-orange-50 font-medium text-[#fb4b1f] dark:bg-orange-950/30"
-                      : "border-border hover:border-[#fb4b1f] hover:text-[#fb4b1f]"
-                  }`}
-                >
-                  {t(item.label)}
-                </Link>
-              ))}
-            </div>
-          </Card>
-        </nav>
+      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[250px_1fr]">
+        <AccountNav active="Address" />
 
         <main className="min-w-0">
           <Card className="border-border bg-card p-5 shadow-none">
@@ -332,7 +306,7 @@ export default function AccountAddressesPage() {
               <Button
                 type="button"
                 onClick={openNewAddress}
-                className="h-9 shrink-0 rounded-none bg-[#fb4b1f] text-xs text-white hover:bg-[#e64018]"
+                className="h-9 shrink-0 bg-primary text-xs text-primary-foreground hover:bg-primary/90"
               >
                 <Plus aria-hidden="true" />
                 {t("Add address")}
@@ -348,7 +322,7 @@ export default function AccountAddressesPage() {
                 </div>
               )}
               {status && (
-                <p role="status" className="flex items-center gap-2 border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
+                <p role="status" className="flex items-center gap-2 border border-ink-leaf/30 bg-tint-leaf p-3 text-sm text-ink-leaf ">
                   <CircleCheck size={16} aria-hidden="true" /> {status}
                 </p>
               )}
@@ -370,7 +344,7 @@ export default function AccountAddressesPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="text-sm font-medium">{address.recipient_name}</p>
                             {address.is_default && (
-                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                              <span className="rounded-full bg-tint-leaf px-2 py-0.5 text-[10px] font-medium text-ink-leaf ">
                                 {t("Default")}
                               </span>
                             )}
@@ -428,16 +402,14 @@ export default function AccountAddressesPage() {
                     onChange={(event) => setAddressForm((current) => ({ ...current, recipient_name: event.target.value }))}
                   />
                 </label>
-                <label className="grid gap-1.5 text-sm font-medium">
-                  {t("Full address")}
-                  <Input
-                    required
-                    maxLength={1000}
-                    autoComplete="street-address"
+                <fieldset className="grid gap-2">
+                  <legend className="mb-1.5 text-sm font-medium">{t("Full address")}</legend>
+                  <VnAddressInput
+                    idPrefix="saved-address"
                     value={addressForm.address}
-                    onChange={(event) => setAddressForm((current) => ({ ...current, address: event.target.value }))}
+                    onChange={(address) => setAddressForm((current) => ({ ...current, address }))}
                   />
-                </label>
+                </fieldset>
                 <label className="grid gap-1.5 text-sm font-medium">
                   {t("Phone number")}
                   <Input
@@ -476,7 +448,7 @@ export default function AccountAddressesPage() {
                   type="submit"
                   form="address-form"
                   disabled={isSavingAddress}
-                  className="bg-[#fb4b1f] text-white hover:bg-[#e64018]"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   {isSavingAddress ? t("Saving...") : t("Save address")}
                 </Button>

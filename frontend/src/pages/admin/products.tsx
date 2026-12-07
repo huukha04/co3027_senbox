@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react"
 import {
   listAdminProducts,
-  type AdminProductSort,
+  type AdminProductSortKey,
   type Product,
 } from "@/api/products"
 import { useLanguage, useTranslations, type PageTranslations } from "@/components/common/language-context"
+import { SortableHead, type SortState } from "@/components/common/sortable-head"
+import { StatusBadge } from "@/components/common/status-badge"
 import { ServerPagination } from "@/components/common/server-pagination"
 import ProductFormDialog from "@/pages/admin/product-form-dialog"
 import { Button } from "@/components/ui/button"
@@ -75,7 +77,7 @@ export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(0)
-  const [sort, setSort] = useState<AdminProductSort>("newest")
+  const [sort, setSort] = useState<SortState<AdminProductSortKey>>({ by: "created_at", dir: "desc" })
   const [refresh, setRefresh] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -85,7 +87,7 @@ export default function ProductsPage() {
 
   useEffect(() => {
     let cancelled = false
-    listAdminProducts(PAGE_SIZE, page * PAGE_SIZE, sort)
+    listAdminProducts(PAGE_SIZE, page * PAGE_SIZE, { sort_by: sort.by, sort_dir: sort.dir })
       .then((result) => {
         if (cancelled) return
         setProducts(result.items)
@@ -103,6 +105,13 @@ export default function ProductsPage() {
       cancelled = true
     }
   }, [language, page, refresh, sort])
+
+  function changeSort(next: SortState<AdminProductSortKey>) {
+    setError("")
+    setLoading(true)
+    setPage(0)
+    setSort(next)
+  }
 
   function openCreateProduct() {
     setEditingProductId(undefined)
@@ -131,7 +140,7 @@ export default function ProductsPage() {
         <Button type="button" onClick={openCreateProduct}>{t("Add product")}</Button>
       </header>
 
-      {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
+      {notice && <p role="status" className="text-sm text-ink-leaf">{notice}</p>}
       {error && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
           <p>{error}</p>
@@ -150,26 +159,6 @@ export default function ProductsPage() {
         </div>
       )}
 
-      <label className="flex w-fit items-center gap-2 text-sm font-medium">
-        {t("Sort products")}
-        <select
-          value={sort}
-          onChange={(event) => {
-            const value = event.target.value
-            if (value !== "newest" && value !== "name_asc" && value !== "name_desc") return
-            setError("")
-            setLoading(true)
-            setPage(0)
-            setSort(value)
-          }}
-          className="h-9 rounded-md border border-input bg-background px-3 text-foreground"
-        >
-          <option value="newest">{t("Newest first")}</option>
-          <option value="name_asc">{t("Name A to Z")}</option>
-          <option value="name_desc">{t("Name Z to A")}</option>
-        </select>
-      </label>
-
       <Card className="overflow-x-auto rounded-xl border-border p-0 shadow-none">
         {loading ? (
           <p className="p-5 text-sm text-muted-foreground">{t("Loading products...")}</p>
@@ -180,11 +169,11 @@ export default function ProductsPage() {
             <TableHeader className="bg-muted/50">
               <TableRow className="hover:bg-transparent">
                 <TableHead>{t("Image")}</TableHead>
-                <TableHead>{t("Product")}</TableHead>
-                <TableHead>{t("Category")}</TableHead>
-                <TableHead className="text-right">{t("Price (VND)")}</TableHead>
-                <TableHead className="text-right">{t("Stock")}</TableHead>
-                <TableHead>{t("Status")}</TableHead>
+                <SortableHead label={t("Product")} sortKey="name" sort={sort} onSort={changeSort} />
+                <SortableHead label={t("Category")} sortKey="category" sort={sort} onSort={changeSort} />
+                <SortableHead label={t("Price (VND)")} sortKey="price" sort={sort} onSort={changeSort} align="right" firstDir="desc" />
+                <SortableHead label={t("Stock")} sortKey="stock" sort={sort} onSort={changeSort} align="right" />
+                <SortableHead label={t("Status")} sortKey="status" sort={sort} onSort={changeSort} firstDir="desc" />
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -214,7 +203,9 @@ export default function ProductsPage() {
                     {new Intl.NumberFormat(language === "vi" ? "vi-VN" : "en-US").format(product.price_vnd)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{product.stock_quantity}</TableCell>
-                  <TableCell>{t(product.is_active ? "Active" : "Draft")}</TableCell>
+                  <TableCell>
+                    <StatusBadge status={product.is_active ? "active" : "draft"}>{t(product.is_active ? "Active" : "Draft")}</StatusBadge>
+                  </TableCell>
                   <TableCell>
                     <Button
                       type="button"

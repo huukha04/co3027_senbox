@@ -659,9 +659,11 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "maxLength": 120,
-              "default": "",
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 20,
               "title": "Category"
             }
           },
@@ -742,7 +744,8 @@
                 "name",
                 "price_asc",
                 "price_desc",
-                "newest"
+                "newest",
+                "best_selling"
               ],
               "type": "string",
               "default": "name",
@@ -988,6 +991,44 @@
               "default": "newest",
               "title": "Sort"
             }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "created_at",
+                    "name",
+                    "category",
+                    "price",
+                    "stock",
+                    "status"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort By"
+            }
+          },
+          {
+            "name": "sort_dir",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "asc",
+              "title": "Sort Dir"
+            }
           }
         ],
         "responses": {
@@ -1186,6 +1227,37 @@
               "minimum": 0,
               "default": 10,
               "title": "Low Stock Threshold"
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "name",
+                "category",
+                "on_hand",
+                "reserved",
+                "available"
+              ],
+              "type": "string",
+              "default": "name",
+              "title": "Sort By"
+            }
+          },
+          {
+            "name": "sort_dir",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "asc",
+              "title": "Sort Dir"
             }
           }
         ],
@@ -1875,6 +1947,38 @@
               "default": "all",
               "title": "Status Filter"
             }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "created_at",
+                "order_code",
+                "recipient",
+                "status",
+                "scheduled_delivery_at",
+                "amount"
+              ],
+              "type": "string",
+              "default": "created_at",
+              "title": "Sort By"
+            }
+          },
+          {
+            "name": "sort_dir",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "desc",
+              "title": "Sort Dir"
+            }
           }
         ],
         "responses": {
@@ -2295,6 +2399,38 @@
               "default": "all",
               "title": "Status Filter"
             }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "created_at",
+                "payment_code",
+                "customer",
+                "method",
+                "status",
+                "amount"
+              ],
+              "type": "string",
+              "default": "created_at",
+              "title": "Sort By"
+            }
+          },
+          {
+            "name": "sort_dir",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "desc",
+              "title": "Sort Dir"
+            }
           }
         ],
         "responses": {
@@ -2451,6 +2587,38 @@
               "type": "string",
               "default": "all",
               "title": "Status Filter"
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "created_at",
+                "order_code",
+                "customer",
+                "type",
+                "status",
+                "amount"
+              ],
+              "type": "string",
+              "default": "created_at",
+              "title": "Sort By"
+            }
+          },
+          {
+            "name": "sort_dir",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "desc",
+              "title": "Sort Dir"
             }
           }
         ],
@@ -4229,6 +4397,39 @@
               ],
               "title": "Status"
             }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "appointment",
+                "customer",
+                "pet",
+                "service",
+                "branch",
+                "status",
+                "created_at"
+              ],
+              "type": "string",
+              "default": "appointment",
+              "title": "Sort By"
+            }
+          },
+          {
+            "name": "sort_dir",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "desc",
+              "title": "Sort Dir"
+            }
           }
         ],
         "responses": {
@@ -4920,6 +5121,13 @@
             "type": "integer",
             "title": "Grooming Schedule Days To Open"
           },
+          "grooming_schedule_gaps": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardScheduleGap"
+            },
+            "type": "array",
+            "title": "Grooming Schedule Gaps"
+          },
           "revenue_chart": {
             "items": {
               "$ref": "#/components/schemas/DashboardRevenueDay"
@@ -4963,6 +5171,7 @@
           "failed_payments_7d",
           "active_subscriptions",
           "grooming_schedule_days_to_open",
+          "grooming_schedule_gaps",
           "revenue_chart",
           "deliveries",
           "inventory",
@@ -6796,6 +7005,34 @@
           "transactions"
         ],
         "title": "DashboardRevenueDay"
+      },
+      "DashboardScheduleGap": {
+        "properties": {
+          "branch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Branch Id"
+          },
+          "branch_name": {
+            "type": "string",
+            "title": "Branch Name"
+          },
+          "dates": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Dates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "branch_id",
+          "branch_name",
+          "dates"
+        ],
+        "title": "DashboardScheduleGap"
       },
       "DeliverySummaryResponse": {
         "properties": {

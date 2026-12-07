@@ -1,3 +1,4 @@
+import type { SortDirection } from "@/api/pagination"
 import axios from "axios"
 import axiosInstance from "@/api/axiosInstance"
 import type { OrderItem } from "@/api/orders"
@@ -53,7 +54,11 @@ export type DeliveryQuery = {
   offset?: number
   q?: string
   status_filter?: DeliveryStatus | "all"
+  sort_by?: DeliverySortKey
+  sort_dir?: SortDirection
 }
+
+export type DeliverySortKey = "created_at" | "order_code" | "recipient" | "status" | "scheduled_delivery_at" | "amount"
 
 export async function getAdminDeliveries(query: DeliveryQuery = {}): Promise<DeliveryPage> {
   const { data } = await axiosInstance.get<DeliveryPage>("/admin/deliveries", {

@@ -43,6 +43,8 @@ import SearchCategoryListingPage from "@/pages/customer/search-category-listing"
 import CustomerRegisterPage from "@/pages/customer/auth/register"
 import CustomerLoginPage from "@/pages/customer/auth/login"
 import SubscriptionManagementPage from "@/pages/customer/subscription-management"
+import SupportPage from "@/pages/customer/support"
+import { BlogArticlePage, BlogPage } from "@/pages/customer/blog"
 import NotFoundPage from "@/pages/not-found"
 import {
   DeliveryPolicyPage,
@@ -131,6 +133,10 @@ export const router = createBrowserRouter([
       { path: "pet-profile/build-box", element: <RecommendationResultPage /> },
       { path: "checkout", element: <CartCheckoutPage /> },
       { path: "track-order", element: <PublicOrderTrackingPage /> },
+      { path: "blog", element: <BlogPage /> },
+      { path: "blog/:articleSlug", element: <BlogArticlePage /> },
+      { path: "support", element: <SupportPage /> },
+      { path: "support/contact", element: <Navigate to="/support#contact" replace /> },
       { path: "terms", element: <TermsPage /> },
       { path: "privacy", element: <PrivacyPage /> },
       { path: "delivery-policy", element: <DeliveryPolicyPage /> },

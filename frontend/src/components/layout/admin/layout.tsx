@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { Navigate, Outlet, useLocation } from "react-router-dom"
+import { useSeoDefaults } from "@/components/common/seo"
 import AdminHeader from "@/components/layout/admin/header"
 import AdminSidebar, { type AdminSection } from "@/components/layout/admin/sidebar"
 
@@ -10,6 +11,7 @@ type AdminLayoutProps = {
 
 export default function AdminLayout({ children, activeSection }: AdminLayoutProps) {
   const { pathname } = useLocation()
+  useSeoDefaults({ description: "SenBox admin", noindex: true })
   if (!localStorage.getItem("adminAccessToken")) {
     return <Navigate to="/admin/login" replace state={{ from: pathname }} />
   }

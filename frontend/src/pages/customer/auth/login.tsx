@@ -57,6 +57,7 @@ export default function CustomerLoginPage() {
     || redirectPath.startsWith("/payment/")
   const [formError, setFormError] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [legalAccepted, setLegalAccepted] = useState(false)
 
   useEffect(() => {
     if (isPublicCheckoutRedirect) {
@@ -112,22 +113,34 @@ export default function CustomerLoginPage() {
             required
           />
         </div>
-        <p className="text-sm leading-5 text-muted-foreground">
-          {t("By continuing, you agree to our")}{" "}
-          <Link to="/terms" className="font-medium text-sky-700 hover:underline dark:text-sky-300">
-            {t("Terms of use")}
-          </Link>{" "}
-          {t("and acknowledge the")}{" "}
-          <Link to="/privacy" className="font-medium text-sky-700 hover:underline dark:text-sky-300">
-            {t("Privacy policy")}
-          </Link>.
-        </p>
+        <div className="flex items-start gap-2 text-sm leading-5 text-muted-foreground">
+          <input
+            id="login-legal-consent"
+            name="legalConsent"
+            type="checkbox"
+            required
+            aria-required="true"
+            checked={legalAccepted}
+            onChange={(event) => setLegalAccepted(event.target.checked)}
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+          />
+          <label htmlFor="login-legal-consent">
+            {t("By continuing, you agree to our")}{" "}
+            <Link to="/terms" className="font-medium text-primary hover:underline">
+              {t("Terms of use")}
+            </Link>{" "}
+            {t("and acknowledge the")}{" "}
+            <Link to="/privacy" className="font-medium text-primary hover:underline">
+              {t("Privacy policy")}
+            </Link>.
+          </label>
+        </div>
         {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
         <Button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || !legalAccepted}
           aria-busy={isSubmitting}
-          className="w-full bg-[#fb4b1f] text-white hover:bg-[#e64018]"
+          className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {isSubmitting ? t("Đang đăng nhập...") : t("Đăng nhập")}
         </Button>
@@ -137,7 +150,7 @@ export default function CustomerLoginPage() {
         {t("Chưa có tài khoản?")}{" "}
         <Link
           to={`/register?redirect=${encodeURIComponent(redirectUrl)}`}
-          className="font-medium text-[#fb4b1f] hover:underline"
+          className="font-medium text-primary hover:underline"
         >
           {t("Đăng ký")}
         </Link>

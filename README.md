@@ -2,6 +2,7 @@
 
 ## Hướng dẫn theo từng phần
 
+- [Hướng dẫn chạy dự án](./.docs/settup.md)
 - [Frontend](./frontend/README.md)
 - [Backend](./backend/README.md)
 
@@ -80,6 +81,8 @@ cd backend
 Copy-Item .env.example .env   # chỉ chạy lần đầu, sau đó cấu hình thông tin DB
 python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --reload
+
+uvicorn app.main:app --env-file .env.dev --reload
 ```
 
 - Swagger UI: http://127.0.0.1:8000/docs

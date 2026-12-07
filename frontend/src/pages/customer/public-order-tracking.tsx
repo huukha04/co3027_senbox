@@ -1,18 +1,23 @@
 import axios from "axios"
-import { useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
+import { ClipboardCheck, Home, Package, PackageSearch, Truck } from "lucide-react"
 import { Link, useSearchParams } from "react-router-dom"
 import { lookupPublicOrderStatus, type PublicOrderTracking } from "@/api/orders"
 import { formatVnd } from "@/api/products"
 import { useLanguage, useTranslations, type PageTranslations } from "@/components/common/language-context"
+import { useSeo } from "@/components/common/seo"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 
 const translations: PageTranslations = {
   en: {
+    "Track your order": "Track your order",
+    "Check the status of a SenBox order with your order code and phone number.": "Check the status of a SenBox order with your order code and phone number.",
     "Track an order": "Track an order",
     "Enter the order code and email used at checkout.": "Enter the order code and email used at checkout.",
     "Order code": "Order code",
+    Support: "Support",
     "Email address": "Email address",
     "Check status": "Check status",
     "Checking...": "Checking...",
@@ -39,14 +44,17 @@ const translations: PageTranslations = {
     "Paid": "Paid",
     "Unpaid": "Unpaid",
     "Failed": "Failed",
-    "PayOS": "PayOS",
+    "QR bank transfer": "QR bank transfer",
     "Cash on delivery": "Cash on delivery",
     "Continue shopping": "Continue shopping",
   },
   vi: {
+    "Track your order": "Tra cứu đơn hàng",
+    "Check the status of a SenBox order with your order code and phone number.": "Kiểm tra trạng thái đơn hàng SenBox bằng mã đơn và số điện thoại.",
     "Track an order": "Tra cứu đơn hàng",
     "Enter the order code and email used at checkout.": "Nhập mã đơn hàng và email đã dùng khi thanh toán.",
     "Order code": "Mã đơn hàng",
+    Support: "Hỗ trợ",
     "Email address": "Email",
     "Check status": "Tra cứu trạng thái",
     "Checking...": "Đang tra cứu...",
@@ -73,7 +81,7 @@ const translations: PageTranslations = {
     Paid: "Đã thanh toán",
     Unpaid: "Chưa thanh toán",
     Failed: "Thất bại",
-    PayOS: "PayOS",
+    "QR bank transfer": "Chuyển khoản QR",
     "Cash on delivery": "Thanh toán khi nhận hàng",
     "Continue shopping": "Tiếp tục mua sắm",
   },
@@ -90,11 +98,26 @@ const orderStatusLabels: Record<string, string> = {
 }
 
 const orderProgressSteps = [
-  { status: "CONFIRMED", label: "Confirmed" },
-  { status: "PACKING", label: "Packed" },
-  { status: "SHIPPING", label: "Handed to carrier" },
-  { status: "DELIVERED", label: "Delivered" },
+  { status: "CONFIRMED", label: "Confirmed", icon: ClipboardCheck },
+  { status: "PACKING", label: "Packed", icon: Package },
+  { status: "SHIPPING", label: "Handed to carrier", icon: Truck },
+  { status: "DELIVERED", label: "Delivered", icon: Home },
 ] as const
+
+function statusToneClass(status: string): string {
+  if (status === "DELIVERED") return "bg-tint-leaf text-ink-leaf"
+  if (status === "SHIPPING") return "bg-tint-sky text-ink-sky"
+  if (status === "PACKING") return "bg-tint-lilac text-ink-lilac"
+  if (status === "CONFIRMED") return "bg-brand-blush text-primary"
+  if (status === "CANCELLED" || status === "DELIVERY_FAILED" || status === "PAYMENT_FAILED") return "bg-destructive/10 text-destructive"
+  return "bg-tint-sun text-ink-sun"
+}
+
+function paymentToneClass(status: string): string {
+  if (status === "PAID") return "bg-tint-leaf text-ink-leaf"
+  if (status === "FAILED") return "bg-destructive/10 text-destructive"
+  return "bg-tint-sun text-ink-sun"
+}
 
 const paymentStatusLabels: Record<string, string> = {
   PAID: "Paid",
@@ -107,23 +130,23 @@ export default function PublicOrderTrackingPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { language } = useLanguage()
   const t = useTranslations(translations)
+  useSeo({
+    title: t("Track your order"),
+    description: t("Check the status of a SenBox order with your order code and phone number."),
+    path: "/track-order",
+  })
   const [orderCode, setOrderCode] = useState(searchParams.get("orderCode") ?? "")
   const [email, setEmail] = useState(searchParams.get("email") ?? "")
   const [order, setOrder] = useState<PublicOrderTracking | null>(null)
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function lookup(code: string, address: string) {
     setLoading(true)
     setError("")
     setOrder(null)
-    const submittedOrderCode = orderCode.trim().toUpperCase()
-    const submittedEmail = email.trim()
-    setSearchParams(
-      { orderCode: submittedOrderCode, email: submittedEmail },
-      { replace: true },
-    )
+    const submittedOrderCode = code.trim().toUpperCase()
+    const submittedEmail = address.trim()
     try {
       setOrder(await lookupPublicOrderStatus(submittedOrderCode, submittedEmail))
     } catch (cause: unknown) {
@@ -138,6 +161,24 @@ export default function PublicOrderTrackingPage() {
     }
   }
 
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSearchParams({ orderCode: orderCode.trim().toUpperCase(), email: email.trim() }, { replace: true })
+    void lookup(orderCode, email)
+  }
+
+  // Links in order emails carry the order code and email: look the order up right away.
+  const autoLookupDone = useRef(false)
+  useEffect(() => {
+    if (autoLookupDone.current) return
+    autoLookupDone.current = true
+    const initialCode = searchParams.get("orderCode")
+    const initialEmail = searchParams.get("email")
+    if (initialCode && initialEmail) void lookup(initialCode, initialEmail)
+    // Runs once on mount with the link's parameters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const orderStatus = orderStatusLabels[order?.status ?? ""] ?? "Pending payment"
   const paymentStatus = paymentStatusLabels[order?.payment_status ?? ""] ?? "Pending payment"
   const progressStatus = order?.status === "DELIVERY_FAILED" ? "SHIPPING" : order?.status
@@ -151,13 +192,16 @@ export default function PublicOrderTrackingPage() {
     : null
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <Card className="border-border p-6 shadow-none sm:p-8">
-        <h1 className="text-2xl font-bold">{t("Track an order")}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+    <div className="mx-auto max-w-4xl space-y-6 px-4 pb-12 sm:px-6">
+      <header className="rounded-2xl border border-border bg-brand-blush px-6 py-8 sm:px-10">
+        <p className="text-xs font-semibold uppercase tracking-wide text-primary">{t("Support")}</p>
+        <h1 className="mt-2 text-3xl font-extrabold sm:text-4xl">{t("Track an order")}</h1>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base">
           {t("Enter the order code and email used at checkout.")}
         </p>
-        <form onSubmit={submit} className="mt-6 grid gap-4 sm:grid-cols-2">
+      </header>
+      <Card className="gap-0 border-border p-6 shadow-none sm:p-8">
+        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1.5 text-sm font-medium">
             {t("Order code")}
             <Input
@@ -179,7 +223,7 @@ export default function PublicOrderTrackingPage() {
               onChange={(event) => setEmail(event.target.value)}
             />
           </label>
-          <Button type="submit" disabled={loading} className="sm:col-span-2">
+          <Button type="submit" disabled={loading} className="h-10 bg-primary text-primary-foreground hover:bg-primary/90 sm:col-span-2">
             {loading ? t("Checking...") : t("Check status")}
           </Button>
         </form>
@@ -187,82 +231,84 @@ export default function PublicOrderTrackingPage() {
         {error && <p role="alert" className="mt-4 text-sm text-destructive">{t(error)}</p>}
 
         {order && (
-          <section aria-live="polite" className="mt-6 rounded-lg border border-border p-4">
-            <h2 className="text-lg font-semibold">{order.order_code}</h2>
-            <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-muted-foreground">{t("Order status")}</dt>
-                <dd className="mt-1 font-semibold">{t(orderStatus)}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{t("Payment status")}</dt>
-                <dd className="mt-1 font-semibold">{t(paymentStatus)}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{t("Payment method")}</dt>
-                <dd className="mt-1">
-                  {t(order.payment_method === "COD" ? "Cash on delivery" : "PayOS")}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{t("Order total")}</dt>
-                <dd className="mt-1 font-semibold">{formatVnd(order.amount_vnd)}</dd>
-              </div>
-              {deliveryDate && (
+          <section aria-live="polite" className="mt-6 overflow-hidden rounded-xl border border-border">
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-muted/50 px-5 py-4">
+              <div className="flex items-center gap-3">
+                <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-brand-blush text-primary">
+                  <PackageSearch className="size-5" />
+                </span>
                 <div>
-                  <dt className="text-muted-foreground">{t("Delivery deadline")}</dt>
-                  <dd className="mt-1">{deliveryDate}</dd>
+                  <p className="text-xs text-muted-foreground">{t("Order code")}</p>
+                  <h2 className="font-mono text-lg font-bold">{order.order_code}</h2>
                 </div>
-              )}
-              {order.shipping_carrier && (
-                <div>
-                  <dt className="text-muted-foreground">{t("Carrier")}</dt>
-                  <dd className="mt-1">{order.shipping_carrier}</dd>
-                </div>
-              )}
-              {order.tracking_number && (
-                <div className="sm:col-span-2">
-                  <dt className="text-muted-foreground">{t("Tracking number")}</dt>
-                  <dd className="mt-1 font-mono">{order.tracking_number}</dd>
-                </div>
-              )}
-            </dl>
-            {order.delivery_failure_reason && (
-              <div className="mt-4 rounded-md border border-destructive/30 bg-destructive/5 p-3">
-                <p className="text-sm font-semibold text-destructive">{t("Delivery issue")}</p>
-                <p className="mt-1 text-sm">{order.delivery_failure_reason}</p>
               </div>
-            )}
+              <div className="flex flex-wrap gap-2">
+                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusToneClass(order.status)}`}>{t(orderStatus)}</span>
+                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${paymentToneClass(order.payment_status)}`}>{t(paymentStatus)}</span>
+              </div>
+            </div>
+
             {currentProgressIndex >= 0 && (
-              <div className="mt-5 border-t border-border pt-4">
-                <h3 className="text-sm font-semibold">{t("Order progress")}</h3>
-                <ol className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="border-b border-border px-5 py-5">
+                <h3 className="sr-only">{t("Order progress")}</h3>
+                <ol className="grid grid-cols-4">
                   {orderProgressSteps.map((step, index) => {
-                    const complete = index < currentProgressIndex
+                    const reached = index <= currentProgressIndex
                     const current = index === currentProgressIndex
+                    const StepIcon = step.icon
                     return (
-                      <li
-                        key={step.status}
-                        aria-current={current ? "step" : undefined}
-                        className="flex items-center gap-2 text-xs"
-                      >
+                      <li key={step.status} aria-current={current ? "step" : undefined} className="relative flex flex-col items-center gap-2 text-center">
+                        {index > 0 && (
+                          <span aria-hidden="true" className={`absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2 ${reached ? "bg-primary" : "bg-border"}`} />
+                        )}
                         <span
                           aria-hidden="true"
-                          className={`grid size-6 shrink-0 place-items-center rounded-full border font-semibold ${
-                            complete || current
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-border bg-muted text-muted-foreground"
-                          }`}
+                          className={`relative grid size-8 place-items-center rounded-full ${
+                            reached ? "bg-primary text-primary-foreground" : "border border-border bg-card text-muted-foreground"
+                          } ${current ? "ring-4 ring-brand/20" : ""}`}
                         >
-                          {complete ? "✓" : index + 1}
+                          <StepIcon className="size-4" />
                         </span>
-                        <span className={complete || current ? "font-medium text-foreground" : "text-muted-foreground"}>
-                          {t(step.label)}
-                        </span>
+                        <span className={`text-xs ${reached ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{t(step.label)}</span>
                       </li>
                     )
                   })}
                 </ol>
+              </div>
+            )}
+
+            <dl className="grid gap-4 px-5 py-5 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-xs text-muted-foreground">{t("Order total")}</dt>
+                <dd className="mt-1 text-lg font-bold text-primary">{formatVnd(order.amount_vnd)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">{t("Payment method")}</dt>
+                <dd className="mt-1 font-medium">{t(order.payment_method === "COD" ? "Cash on delivery" : "QR bank transfer")}</dd>
+              </div>
+              {deliveryDate && (
+                <div>
+                  <dt className="text-xs text-muted-foreground">{t("Delivery deadline")}</dt>
+                  <dd className="mt-1 font-medium">{deliveryDate}</dd>
+                </div>
+              )}
+              {order.shipping_carrier && (
+                <div>
+                  <dt className="text-xs text-muted-foreground">{t("Carrier")}</dt>
+                  <dd className="mt-1 font-medium">{order.shipping_carrier}</dd>
+                </div>
+              )}
+              {order.tracking_number && (
+                <div className="sm:col-span-2">
+                  <dt className="text-xs text-muted-foreground">{t("Tracking number")}</dt>
+                  <dd className="mt-1 w-fit rounded-md bg-muted px-2 py-1 font-mono">{order.tracking_number}</dd>
+                </div>
+              )}
+            </dl>
+            {order.delivery_failure_reason && (
+              <div className="mx-5 mb-5 rounded-lg bg-destructive/10 p-3">
+                <p className="text-sm font-semibold text-destructive">{t("Delivery issue")}</p>
+                <p className="mt-1 text-sm">{order.delivery_failure_reason}</p>
               </div>
             )}
           </section>

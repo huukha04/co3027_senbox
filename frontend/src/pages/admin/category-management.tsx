@@ -228,7 +228,7 @@ export default function CategoryManagementPage() {
         <Button type="button" onClick={addCategory}>{t("Add category")}</Button>
       </header>
 
-      {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
+      {notice && <p role="status" className="text-sm text-ink-leaf">{notice}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {loading ? (
         <p className="py-8 text-center text-sm text-muted-foreground">{t("Loading categories...")}</p>
@@ -251,7 +251,7 @@ export default function CategoryManagementPage() {
                     variant="ghost"
                     aria-pressed={selected}
                     className={selected
-                      ? "h-auto min-h-10 w-full justify-start rounded-lg border-l-2 border-sky-600 bg-sky-50 px-3 py-2 text-left text-sky-900 hover:bg-sky-100 hover:text-sky-950 dark:border-sky-400 dark:bg-sky-950/50 dark:text-sky-100 dark:hover:bg-sky-950"
+                      ? "h-auto min-h-10 w-full justify-start rounded-lg border-l-2 border-ink-sky/60 bg-tint-sky px-3 py-2 text-left text-ink-sky hover:bg-tint-sky hover:text-ink-sky "
                       : "h-auto min-h-10 w-full justify-start rounded-lg border-l-2 border-transparent px-3 py-2 text-left text-foreground/80 hover:bg-muted hover:text-foreground"}
                     onClick={() => chooseCategory(category)}
                   >

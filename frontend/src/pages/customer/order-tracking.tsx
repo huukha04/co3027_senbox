@@ -25,7 +25,7 @@ const translations: PageTranslations = {
     "Delivery address": "Delivery address",
     Carrier: "Carrier",
     "Tracking number": "Tracking number",
-    "PayOS": "PayOS",
+    "QR bank transfer": "QR bank transfer",
     "Cash on delivery": "Cash on delivery",
     "Pending payment": "Pending payment",
     "New": "New",
@@ -57,7 +57,7 @@ const translations: PageTranslations = {
     "Delivery address": "Địa chỉ giao hàng",
     Carrier: "Đơn vị vận chuyển",
     "Tracking number": "Mã vận đơn",
-    "PayOS": "PayOS",
+    "QR bank transfer": "Chuyển khoản QR",
     "Cash on delivery": "Thanh toán khi nhận hàng",
     "Pending payment": "Chờ thanh toán",
     "New": "Mới tạo",
@@ -136,7 +136,7 @@ export default function OrderTrackingPage() {
   }
 
   const statusKey = statusLabels[order.status] ?? "Pending payment"
-  const paymentLabel = order.payment_method === "COD" ? t("Cash on delivery") : t("PayOS")
+  const paymentLabel = order.payment_method === "COD" ? t("Cash on delivery") : t("QR bank transfer")
   const steps = ["PENDING_PAYMENT", "CONFIRMED", "PACKING", "SHIPPING", "DELIVERED"]
   const activeStep = steps.indexOf(order.status)
 
@@ -152,7 +152,7 @@ export default function OrderTrackingPage() {
             {" · "}{t("Placed on")} {new Date(order.created_at).toLocaleDateString(language === "vi" ? "vi-VN" : "en-US")}
           </p>
         </div>
-        <span className="rounded-full bg-orange-100 px-3 py-1 text-xs font-semibold text-orange-800 dark:bg-orange-950 dark:text-orange-200">{t(statusKey)}</span>
+        <span className="rounded-full bg-brand-blush px-3 py-1 text-xs font-semibold text-primary ">{t(statusKey)}</span>
       </div>
 
       <Card className="mt-6 border-border p-5 shadow-none">
@@ -163,7 +163,7 @@ export default function OrderTrackingPage() {
             {steps.map((step, index) => {
               const complete = activeStep >= index
               return (
-                <div key={step} className={`border-t-2 pt-3 text-xs ${complete ? "border-[#fb4b1f] font-semibold text-foreground" : "border-border text-muted-foreground"}`}>
+                <div key={step} className={`border-t-2 pt-3 text-xs ${complete ? "border-brand font-semibold text-foreground" : "border-border text-muted-foreground"}`}>
                   {index === 0 ? <BadgeCheck className="mb-2 size-4" /> : index === 3 ? <Truck className="mb-2 size-4" /> : <PackageCheck className="mb-2 size-4" />}
                   <p>{t(statusLabels[step])}</p>
                 </div>
@@ -179,7 +179,7 @@ export default function OrderTrackingPage() {
           <div className="mt-3 divide-y divide-border">
             {order.items.map((item, index) => (
               <div key={`${item.name}-${index}`} className="flex justify-between gap-4 py-3 text-sm">
-                <span>{item.slug ? <Link className="hover:text-[#fb4b1f]" to={`/products/${encodeURIComponent(item.slug)}`}>{item.name}</Link> : item.name} × {item.quantity}</span>
+                <span>{item.slug ? <Link className="hover:text-primary" to={`/products/${encodeURIComponent(item.slug)}`}>{item.name}</Link> : item.name} × {item.quantity}</span>
                 <span className="shrink-0">
                   {order.subscription_cycle_number
                     ? t("Included in prepaid Box")
@@ -198,7 +198,7 @@ export default function OrderTrackingPage() {
             <h2 className="font-bold">{t("Payment")}</h2>
             <p className="mt-3 text-sm">{paymentLabel} · {t("Payment status")}: {order.payment_status === "PAID" ? t("Paid") : order.payment_status === "FAILED" ? t("Payment failed") : t("Unpaid")}</p>
             {["PENDING", "FAILED"].includes(order.payment_status) && order.payment_method === "PAYOS" && order.payment_id && (
-              <Button render={<Link to={`/payment/${encodeURIComponent(order.payment_id)}`} />} className="mt-4 w-full rounded-lg bg-[#fb4b1f] text-white hover:bg-[#e64018]">{t("Retry payment")}</Button>
+              <Button render={<Link to={`/payment/${encodeURIComponent(order.payment_id)}`} />} className="mt-4 w-full rounded-lg bg-primary text-primary-foreground hover:bg-primary/90">{t("Retry payment")}</Button>
             )}
           </Card>
           {order.shipping_address && (

@@ -19,12 +19,14 @@ from app.features.dashboard.schemas import (
   DashboardGroomingSummary,
   DashboardRevenueByTypeDay,
   DashboardRevenueDay,
+  DashboardScheduleGap,
 )
 
 
 VIETNAM_TIMEZONE = timezone(timedelta(hours=7))
 GROOMING_STATUSES = ("pending", "accepted", "completed", "cancelled")
 ACTIVE_GROOMING_STATUSES = ("pending", "accepted")
+SCHEDULE_LOOKAHEAD_DAYS = 3
 
 
 def _utc_datetime(value: datetime) -> datetime:
@@ -37,34 +39,43 @@ class AdminDashboardRepository:
   def __init__(self, db: Session) -> None:
     self.db = db
 
-  def count_grooming_schedule_days_to_open(self, today: date) -> int:
-    active_branch_ids = list(
-      self.db.scalars(
-        select(GroomingBranch.id).where(
+  def list_grooming_schedule_gaps(self, today: date) -> list[DashboardScheduleGap]:
+    """Active branches whose booking days in the next three days are not open yet."""
+    branches = list(
+      self.db.execute(
+        select(GroomingBranch.id, GroomingBranch.name)
+        .where(
           GroomingBranch.is_active.is_(True),
           GroomingBranch.deleted_at.is_(None),
-        ),
+        )
+        .order_by(GroomingBranch.name.asc()),
       ),
     )
-    if not active_branch_ids:
-      return 0
+    if not branches:
+      return []
 
-    end_date = today + timedelta(days=2)
+    upcoming_dates = [today + timedelta(days=offset) for offset in range(SCHEDULE_LOOKAHEAD_DAYS)]
     open_schedule_days = {
       (branch_id, booking_date)
       for branch_id, booking_date in self.db.execute(
         select(GroomingBookingDay.branch_id, GroomingBookingDay.booking_date).where(
-          GroomingBookingDay.branch_id.in_(active_branch_ids),
-          GroomingBookingDay.booking_date.between(today, end_date),
+          GroomingBookingDay.branch_id.in_([branch_id for branch_id, _ in branches]),
+          GroomingBookingDay.booking_date.between(upcoming_dates[0], upcoming_dates[-1]),
           GroomingBookingDay.is_open.is_(True),
         ),
       )
     }
-    return sum(
-      (branch_id, today + timedelta(days=offset)) not in open_schedule_days
-      for branch_id in active_branch_ids
-      for offset in range(3)
-    )
+    gaps: list[DashboardScheduleGap] = []
+    for branch_id, branch_name in branches:
+      closed_dates = [day for day in upcoming_dates if (branch_id, day) not in open_schedule_days]
+      if closed_dates:
+        gaps.append(
+          DashboardScheduleGap(branch_id=branch_id, branch_name=branch_name, dates=closed_dates),
+        )
+    return gaps
+
+  def count_grooming_schedule_days_to_open(self, today: date) -> int:
+    return sum(len(gap.dates) for gap in self.list_grooming_schedule_gaps(today))
 
   def get_revenue_by_type(
     self,
@@ -260,6 +271,8 @@ class AdminDashboardRepository:
       offset=0,
     )
 
+    schedule_gaps = self.list_grooming_schedule_gaps(today)
+
     return {
       "generated_at": now,
       "today": today,
@@ -270,7 +283,8 @@ class AdminDashboardRepository:
       "pending_payments": pending_payments,
       "failed_payments_7d": failed_payments_7d,
       "active_subscriptions": active_subscriptions,
-      "grooming_schedule_days_to_open": self.count_grooming_schedule_days_to_open(today),
+      "grooming_schedule_days_to_open": sum(len(gap.dates) for gap in schedule_gaps),
+      "grooming_schedule_gaps": schedule_gaps,
       "revenue_chart": [
         DashboardRevenueDay(
           date=day,

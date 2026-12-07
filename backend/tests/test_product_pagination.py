@@ -62,18 +62,18 @@ def test_list_active_returns_stable_pages_of_filtered_products() -> None:
       assert admin_total == 46
 
       first_page = repository.list_active(
-        category="food",
+        categories=["food"],
         species="DOG",
         limit=20,
       )
       second_page = repository.list_active(
-        category="food",
+        categories=["food"],
         species="DOG",
         limit=20,
         offset=20,
       )
       final_page = repository.list_active(
-        category="food",
+        categories=["food"],
         species="DOG",
         limit=20,
         offset=40,
@@ -130,7 +130,7 @@ def test_list_active_applies_filters_and_supports_price_ordering() -> None:
 
       repository = ProductRepository(db)
       matches = repository.list_active(
-        category="Dry food",
+        categories=["Dry food"],
         species="DOG",
         brand="BOWWOW",
         min_price=50_000,

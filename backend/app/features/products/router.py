@@ -26,13 +26,13 @@ admin_router = APIRouter()
 @customer_router.get("", response_model=list[ProductResponse])
 def list_products(
   q: str = Query(default="", max_length=100),
-  category: str = Query(default="", max_length=120),
+  category: list[str] = Query(default_factory=list, max_length=20),
   species: str = Query(default="", pattern=r"^(|DOG|CAT)$"),
   brand: str = Query(default="", max_length=120),
   min_price: int | None = Query(default=None, ge=0, le=2_000_000_000),
   max_price: int | None = Query(default=None, ge=0, le=2_000_000_000),
   in_stock: bool = Query(default=False),
-  sort: Literal["name", "price_asc", "price_desc", "newest"] = Query(default="name"),
+  sort: Literal["name", "price_asc", "price_desc", "newest", "best_selling"] = Query(default="name"),
   limit: int = Query(default=20, ge=1, le=100),
   offset: int = Query(default=0, ge=0),
   db: Session = Depends(get_db),
@@ -44,7 +44,7 @@ def list_products(
     )
   return ProductRepository(db).list_active(
     query=q.strip(),
-    category=category.strip(),
+    categories=[value.strip() for value in category if value.strip()],
     species=species,
     brand=brand.strip(),
     min_price=min_price,
@@ -82,6 +82,8 @@ def list_admin_products_page(
   limit: int = Query(default=20, ge=1, le=100),
   offset: int = Query(default=0, ge=0),
   sort: Literal["newest", "name_asc", "name_desc"] = Query(default="newest"),
+  sort_by: Literal["created_at", "name", "category", "price", "stock", "status"] | None = Query(default=None),
+  sort_dir: Literal["asc", "desc"] = Query(default="asc"),
   _admin: Admin = Depends(get_current_admin),
   db: Session = Depends(get_db),
 ):
@@ -89,6 +91,8 @@ def list_admin_products_page(
     limit=limit,
     offset=offset,
     sort=sort,
+    sort_by=sort_by,
+    sort_dir=sort_dir,
   )
   return {"items": items, "total": total, "limit": limit, "offset": offset}
 

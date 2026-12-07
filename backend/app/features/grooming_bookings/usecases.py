@@ -112,12 +112,16 @@ class GroomingBookingUseCases:
     offset: int,
     status: str | None = None,
     search: str | None = None,
+    sort_by: str = "appointment",
+    sort_dir: str = "desc",
   ):
     return self.repository.list_admin_bookings_page(
       limit=limit,
       offset=offset,
       status=status,
       search=search,
+      sort_by=sort_by,
+      sort_dir=sort_dir,
     )
 
   def update_booking_status(

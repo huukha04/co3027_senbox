@@ -15,7 +15,7 @@ import {
   useTranslations,
   type PageTranslations,
 } from "@/components/common/language-context"
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/common/status-badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import {
@@ -235,7 +235,7 @@ export default function GroomingBranchesPage() {
           <h1 className="mt-1 text-2xl font-bold tracking-tight">{t("Branch management")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("Manage real grooming locations.")}</p>
         </div>
-        <Button type="button" onClick={openCreate} className="bg-orange-500 text-white hover:bg-orange-600">
+        <Button type="button" onClick={openCreate} className="bg-primary text-background hover:bg-primary">
           <Plus aria-hidden="true" />
           {t("Add branch")}
         </Button>
@@ -268,9 +268,9 @@ export default function GroomingBranchesPage() {
                 <TableCell className="text-muted-foreground">{branch.address}</TableCell>
                 <TableCell className="text-muted-foreground">{branch.phone || "—"}</TableCell>
                 <TableCell>
-                  <Badge variant={branch.is_active ? "default" : "secondary"}>
+                  <StatusBadge status={branch.is_active ? "active" : "inactive"}>
                     {t(branch.is_active ? "Active" : "Inactive")}
-                  </Badge>
+                  </StatusBadge>
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-2">
@@ -348,7 +348,7 @@ export default function GroomingBranchesPage() {
           </form>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>{t("Cancel")}</Button>
-            <Button type="submit" form="branch-form" disabled={saving} className="bg-orange-500 text-white hover:bg-orange-600">
+            <Button type="submit" form="branch-form" disabled={saving} className="bg-primary text-background hover:bg-primary">
               {saving ? t("Saving...") : t("Save branch")}
             </Button>
           </DialogFooter>

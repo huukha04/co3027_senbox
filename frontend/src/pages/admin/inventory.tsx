@@ -9,6 +9,9 @@ import {
   type InventorySummary,
 } from "@/api/inventory"
 import { useLanguage, useTranslations, type PageTranslations } from "@/components/common/language-context"
+import { SortableHead, type SortState } from "@/components/common/sortable-head"
+import type { InventorySortKey } from "@/api/inventory"
+import { StatusBadge } from "@/components/common/status-badge"
 import { ServerPagination } from "@/components/common/server-pagination"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -146,12 +149,6 @@ const translations: PageTranslations = {
 const PAGE_SIZE = 20
 const DEFAULT_LOW_STOCK_THRESHOLD = 10
 type StockFilter = "all" | "low" | "out"
-const stockStatusClasses: Record<"Available" | "Low stock" | "Out of stock", string> = {
-  Available: "font-medium text-emerald-700 dark:text-emerald-300",
-  "Low stock": "font-medium text-amber-700 dark:text-amber-300",
-  "Out of stock": "font-medium text-rose-700 dark:text-rose-300",
-}
-
 function formatQuantity(value: number, language: string) {
   return value.toLocaleString(language === "vi" ? "vi-VN" : "en-US")
 }
@@ -175,12 +172,12 @@ function SummaryCard({ label, value, language, tone = "neutral" }: {
       value: "",
     },
     warning: {
-      card: "border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/25",
-      value: "text-amber-800 dark:text-amber-300",
+      card: "border-ink-sun/30 bg-tint-sun ",
+      value: "text-ink-sun ",
     },
     danger: {
-      card: "border-rose-200 bg-rose-50/60 dark:border-rose-900 dark:bg-rose-950/25",
-      value: "text-rose-700 dark:text-rose-300",
+      card: "border-destructive/30 bg-destructive/10 ",
+      value: "text-destructive ",
     },
   }[tone]
 
@@ -201,6 +198,7 @@ export default function InventoryPage() {
   const [summary, setSummary] = useState<InventorySummary | null>(null)
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(0)
+  const [sort, setSort] = useState<SortState<InventorySortKey>>({ by: "name", dir: "asc" })
   const [queryInput, setQueryInput] = useState("")
   const [query, setQuery] = useState("")
   const [filterInput, setFilterInput] = useState<StockFilter>("all")
@@ -233,6 +231,8 @@ export default function InventoryPage() {
       q: query,
       stock_filter: stockFilter,
       low_stock_threshold: threshold,
+      sort_by: sort.by,
+      sort_dir: sort.dir,
     })
       .then((result) => {
         if (!cancelled) {
@@ -253,7 +253,13 @@ export default function InventoryPage() {
     return () => {
       cancelled = true
     }
-  }, [language, page, query, refresh, stockFilter, threshold])
+  }, [language, page, query, refresh, sort, stockFilter, threshold])
+
+  function changeSort(next: SortState<InventorySortKey>) {
+    setLoading(true)
+    setPage(0)
+    setSort(next)
+  }
 
   useEffect(() => {
     if (!historyItem) return
@@ -429,13 +435,13 @@ export default function InventoryPage() {
         </label>
         <Button
           type="submit"
-          className="bg-sky-600 text-white hover:bg-sky-700 dark:bg-sky-700 dark:hover:bg-sky-600"
+          className="bg-ink-sky text-background hover:bg-ink-sky "
         >
           {t("Search")}
         </Button>
       </form>
 
-      {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
+      {notice && <p role="status" className="text-sm text-ink-leaf">{notice}</p>}
       {error && (
         <div className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
           <p role="alert">{error}</p>
@@ -461,11 +467,11 @@ export default function InventoryPage() {
           <Table>
             <TableHeader className="bg-muted/50">
               <TableRow className="hover:bg-transparent">
-                <TableHead>{t("Product")}</TableHead>
-                <TableHead>{t("Category")}</TableHead>
-                <TableHead className="text-right">{t("On hand")}</TableHead>
-                <TableHead className="text-right">{t("Reserved")}</TableHead>
-                <TableHead className="text-right">{t("Available")}</TableHead>
+                <SortableHead label={t("Product")} sortKey="name" sort={sort} onSort={changeSort} />
+                <SortableHead label={t("Category")} sortKey="category" sort={sort} onSort={changeSort} />
+                <SortableHead label={t("On hand")} sortKey="on_hand" sort={sort} onSort={changeSort} align="right" firstDir="desc" />
+                <SortableHead label={t("Reserved")} sortKey="reserved" sort={sort} onSort={changeSort} align="right" firstDir="desc" />
+                <SortableHead label={t("Available")} sortKey="available" sort={sort} onSort={changeSort} align="right" />
                 <TableHead>{t("Status")}</TableHead>
                 <TableHead>{t("Actions")}</TableHead>
               </TableRow>
@@ -502,9 +508,9 @@ export default function InventoryPage() {
                     <TableCell className="text-right tabular-nums">{formatQuantity(item.reserved_quantity, language)}</TableCell>
                     <TableCell className="text-right font-semibold tabular-nums">{formatQuantity(item.available_quantity, language)}</TableCell>
                     <TableCell>
-                      <span className={stockStatusClasses[status]}>
+                      <StatusBadge status={status === "Out of stock" ? "out_of_stock" : status === "Low stock" ? "low_stock" : "in_stock"}>
                         {t(status)}
-                      </span>
+                      </StatusBadge>
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-2">
@@ -512,7 +518,7 @@ export default function InventoryPage() {
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 hover:text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200 dark:hover:bg-sky-900/60"
+                          className="border-ink-sky/30 bg-tint-sky text-ink-sky hover:bg-tint-sky hover:text-ink-sky "
                           onClick={() => openAdjustment(item)}
                         >
                           {t("Adjust")}
@@ -521,7 +527,7 @@ export default function InventoryPage() {
                           type="button"
                           size="sm"
                           variant="ghost"
-                          className="text-violet-700 hover:bg-violet-50 hover:text-violet-900 dark:text-violet-300 dark:hover:bg-violet-950/50"
+                          className="text-ink-lilac hover:bg-tint-lilac hover:text-ink-lilac "
                           onClick={() => openHistory(item)}
                         >
                           {t("History")}
@@ -654,7 +660,7 @@ export default function InventoryPage() {
                   {history.map((movement: InventoryMovement) => (
                     <TableRow key={movement.id}>
                       <TableCell className="whitespace-nowrap">{formatDate(movement.created_at, language)}</TableCell>
-                      <TableCell className={`font-semibold tabular-nums ${movement.quantity_delta > 0 ? "text-emerald-700" : "text-destructive"}`}>
+                      <TableCell className={`font-semibold tabular-nums ${movement.quantity_delta > 0 ? "text-ink-leaf" : "text-destructive"}`}>
                         {movement.quantity_delta > 0 ? "+" : ""}{formatQuantity(movement.quantity_delta, language)}
                       </TableCell>
                       <TableCell>{formatQuantity(movement.quantity_before, language)}</TableCell>

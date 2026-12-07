@@ -4,6 +4,7 @@ import { getCustomerPets, type PetProfile } from "@/api/pet-profiles"
 import { useCustomerAuth } from "@/components/common/customer-auth-context"
 import { useLanguage, useTranslations, type PageTranslations } from "@/components/common/language-context"
 import { Button } from "@/components/ui/button"
+import AccountNav from "@/components/common/account-nav"
 import { Card } from "@/components/ui/card"
 
 const translations: PageTranslations = {
@@ -55,13 +56,6 @@ const translations: PageTranslations = {
   },
 }
 
-const accountNavigation = [
-  { label: "Overview", to: "/account" },
-  { label: "Subscriptions", to: "/account/subscriptions" },
-  { label: "Pet profiles", to: "/account/pets" },
-  { label: "Address", to: "/account/addresses" },
-  { label: "Payment method", to: "/account/payment-methods" },
-] as const
 
 export default function PetProfilesPage() {
   const { language } = useLanguage()
@@ -110,39 +104,14 @@ export default function PetProfilesPage() {
         </div>
         <Button
           render={<Link to="/pet-profile/create" />}
-          className="rounded-lg bg-[#fb4b1f] text-white hover:bg-[#e64018]"
+          className="rounded-lg bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {t("Add pet profile")}
         </Button>
       </div>
 
-      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[210px_1fr]">
-        <nav aria-label={t("My account")}>
-            <Card className="border-border bg-card p-3 shadow-none">
-              <h2 className="px-2 py-2 text-xs font-medium uppercase text-muted-foreground">
-                {t("My account")}
-              </h2>
-              <div className="mt-1 space-y-1">
-                {accountNavigation.map((item) => {
-                  const active = item.label === "Pet profiles"
-                  return (
-                    <Link
-                      key={item.label}
-                      to={item.to}
-                      aria-current={active ? "page" : undefined}
-                      className={`flex min-h-10 items-center rounded-lg border px-3 text-sm transition ${
-                        active
-                          ? "border-[#fb4b1f] bg-orange-50 font-medium text-[#fb4b1f] dark:bg-orange-950/30"
-                          : "border-border hover:border-[#fb4b1f] hover:text-[#fb4b1f]"
-                      }`}
-                    >
-                      {t(item.label)}
-                    </Link>
-                  )
-                })}
-              </div>
-            </Card>
-        </nav>
+      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[250px_1fr]">
+        <AccountNav active="Pet profiles" />
 
         <section>
           {user && error && (
@@ -160,7 +129,7 @@ export default function PetProfilesPage() {
               <p className="mt-2 text-sm text-muted-foreground">{t("Create a profile to get personalized box recommendations.")}</p>
               <Button
                 render={<Link to="/pet-profile/create" />}
-                className="mx-auto mt-4 rounded-lg bg-[#fb4b1f] text-white hover:bg-[#e64018]"
+                className="mx-auto mt-4 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 {t("Add pet profile")}
               </Button>
@@ -169,7 +138,7 @@ export default function PetProfilesPage() {
             <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {pets.map((pet) => (
                 <Card key={pet.id} className="flex flex-col border-border p-5 shadow-none">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[#fb4b1f]">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">
                     {t(pet.species === "DOG" ? "Dog" : "Cat")}
                   </p>
                   <h2 className="mt-2 text-xl font-bold">{pet.name}</h2>
@@ -182,7 +151,7 @@ export default function PetProfilesPage() {
                   <div className="mt-auto flex flex-wrap gap-2 pt-5">
                     <Button
                       render={<Link to={`/pet-profile/build-box?petId=${encodeURIComponent(pet.id)}`} />}
-                      className="rounded-lg bg-[#fb4b1f] text-white hover:bg-[#e64018]"
+                      className="rounded-lg bg-primary text-primary-foreground hover:bg-primary/90"
                     >
                       {t("Build a box")}
                     </Button>

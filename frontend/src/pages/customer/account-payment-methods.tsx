@@ -1,7 +1,7 @@
 import { CreditCard, Landmark, Wallet } from "lucide-react"
-import { Link } from "react-router-dom"
 import { useTranslations, type PageTranslations } from "@/components/common/language-context"
 import { Button } from "@/components/ui/button"
+import AccountNav from "@/components/common/account-nav"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 
 const translations: PageTranslations = {
@@ -49,13 +49,6 @@ const translations: PageTranslations = {
   },
 }
 
-const navigation = [
-  { label: "Overview", to: "/account" },
-  { label: "Subscriptions", to: "/account/subscriptions" },
-  { label: "Pet profiles", to: "/account/pets" },
-  { label: "Address", to: "/account/addresses" },
-  { label: "Payment method", to: "/account/payment-methods" },
-] as const
 
 function PaymentCategory({
   title,
@@ -81,7 +74,7 @@ function PaymentCategory({
           variant="outline"
           aria-label={addLabel}
           disabled
-          className="shrink-0 border-[#fb4b1f]/40 text-xs text-[#fb4b1f]"
+          className="shrink-0 border-brand/40 text-xs text-primary"
         >
           {addLabel}
         </Button>
@@ -101,28 +94,8 @@ export default function AccountPaymentMethodsPage() {
         <p className="mt-1 text-sm text-muted-foreground">{t("Manage your saved payment methods.")}</p>
       </div>
 
-      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[210px_1fr]">
-        <nav aria-label={t("My account")}>
-          <Card className="border-border bg-card p-3 shadow-none">
-            <h2 className="px-2 py-2 text-xs font-medium uppercase text-muted-foreground">{t("My account")}</h2>
-            <div className="mt-1 space-y-1">
-              {navigation.map((item) => (
-                <Link
-                  key={item.label}
-                  to={item.to}
-                  aria-current={item.label === "Payment method" ? "page" : undefined}
-                  className={`flex min-h-10 items-center border px-3 text-sm transition ${
-                    item.label === "Payment method"
-                      ? "border-[#fb4b1f] bg-orange-50 font-medium text-[#fb4b1f] dark:bg-orange-950/30"
-                      : "border-border hover:border-[#fb4b1f] hover:text-[#fb4b1f]"
-                  }`}
-                >
-                  {t(item.label)}
-                </Link>
-              ))}
-            </div>
-          </Card>
-        </nav>
+      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[250px_1fr]">
+        <AccountNav active="Payment method" />
 
         <main className="min-w-0">
           <Card className="border-border bg-card p-5 shadow-none">
