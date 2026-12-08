@@ -17,7 +17,10 @@ from app.features.auth import email_otp, google_oauth
 from app.features.auth.usecases import AuthUseCases
 from app.features.auth.schemas import (
   AuthSessionResponse,
+  EmailOTPRequest,
   LoginRequest,
+  PasswordResetResponse,
+  PasswordResetVerifyRequest,
   RegisterRequest,
   TokenResponse,
   UserResponse,
@@ -30,6 +33,14 @@ router = APIRouter()
 
 def get_auth_usecases(db: Session = Depends(get_db)) -> AuthUseCases:
   return AuthUseCases(AuthRepository(db))
+
+
+def issue_customer_challenge(db: Session, email: str, purpose: str):
+  normalized_email = email.strip().lower()
+  user = AuthRepository(db).find_user_by_email(normalized_email)
+  if user is not None and user.active_at is not None:
+    return email_otp.issue(db, user.email, user.password_hash, purpose, user.id)
+  return email_otp.issue(db, normalized_email, "unavailable", purpose, send_email=False)
 
 
 @router.get("/session", response_model=AuthSessionResponse)
@@ -99,6 +110,13 @@ def auth_options():
   return {"email_otp_enabled": settings.app.email_otp_enabled, "google_enabled": google_oauth.enabled()}
 
 
+@router.post("/otp/login/request", response_model=OTPChallengeResponse)
+def request_passwordless_login(payload: EmailOTPRequest, db: Session = Depends(get_db)):
+  if not settings.app.email_otp_enabled:
+    raise HTTPException(503, "Email verification is not enabled")
+  return issue_customer_challenge(db, str(payload.email), "otp_login")
+
+
 @router.post("/otp/verify", response_model=TokenResponse)
 def verify_email_otp(payload: OTPVerifyRequest, db: Session = Depends(get_db)):
   if not settings.app.email_otp_enabled:
@@ -111,6 +129,25 @@ def resend_email_otp(payload: OTPResendRequest, db: Session = Depends(get_db)):
   if not settings.app.email_otp_enabled:
     raise HTTPException(503, "Email verification is not enabled")
   return email_otp.resend(db, payload.challenge_id)
+
+
+@router.post("/password-reset/request", response_model=OTPChallengeResponse)
+def request_password_reset(payload: EmailOTPRequest, db: Session = Depends(get_db)):
+  if not settings.app.email_otp_enabled:
+    raise HTTPException(503, "Email verification is not enabled")
+  return issue_customer_challenge(db, str(payload.email), "password_reset")
+
+
+@router.post("/password-reset/verify", response_model=PasswordResetResponse)
+def verify_password_reset(payload: PasswordResetVerifyRequest, db: Session = Depends(get_db)):
+  if not settings.app.email_otp_enabled:
+    raise HTTPException(503, "Email verification is not enabled")
+  return email_otp.verify(
+    db,
+    payload.challenge_id,
+    payload.code,
+    new_password=payload.new_password,
+  )
 
 
 @router.post("/google/start")

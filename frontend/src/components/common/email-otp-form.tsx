@@ -1,7 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 import { getAuthErrorMessage, resendEmailOTP, verifyEmailOTP, type AuthSession, type OTPChallenge } from "@/api/auth"
 import { resendAdminOTP, verifyAdminOTP } from "@/api/admin-auth"
-import { useLanguage } from "@/components/common/language-context"
+import { useLanguage, useTranslations, type PageTranslations } from "@/components/common/language-context"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
@@ -10,10 +10,35 @@ type Props = { challenge: OTPChallenge; onCancel: () => void } & (
   { admin: true; onSuccess: () => void }
 )
 
+const translations: PageTranslations = {
+  en: {
+    "Verify your email": "Verify your email",
+    "Enter the 6-digit code if you received one. If you started sign-up, or an account is eligible, the code was sent by email. Never share it.": "Enter the 6-digit code if you received one. If you started sign-up, or an account is eligible, the code was sent by email. Never share it.",
+    "Verification code": "Verification code",
+    "Code expires in {seconds} seconds.": "Code expires in {seconds} seconds.",
+    "Code expired. Please start again.": "Code expired. Please start again.",
+    "A new code may have been sent. The previous code is no longer valid.": "A new code may have been sent. The previous code is no longer valid.",
+    "Verify": "Verify",
+    "Resend code": "Resend code",
+    "Go back": "Go back",
+  },
+  vi: {
+    "Verify your email": "Xác minh email",
+    "Enter the 6-digit code if you received one. If you started sign-up, or an account is eligible, the code was sent by email. Never share it.": "Nhập mã 6 chữ số nếu bạn nhận được. Mã sẽ được gửi qua email khi bạn đăng ký hoặc tài khoản đủ điều kiện. Không chia sẻ mã.",
+    "Verification code": "Mã xác minh",
+    "Code expires in {seconds} seconds.": "Mã hết hạn sau {seconds} giây.",
+    "Code expired. Please start again.": "Mã đã hết hạn. Vui lòng bắt đầu lại.",
+    "A new code may have been sent. The previous code is no longer valid.": "Nếu tài khoản đủ điều kiện, mã mới đã được gửi. Mã trước không còn hiệu lực.",
+    "Verify": "Xác minh",
+    "Resend code": "Gửi lại mã",
+    "Go back": "Quay lại",
+  },
+}
+
 export default function EmailOTPForm(props: Props) {
   const { challenge, onCancel } = props
   const { language } = useLanguage()
-  const vi = language === "vi"
+  const t = useTranslations(translations)
   const [code, setCode] = useState("")
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
@@ -56,7 +81,7 @@ export default function EmailOTPForm(props: Props) {
       setExpiresAt(timestamp + next.expires_in * 1000)
       setResendAt(timestamp + next.resend_after * 1000)
       setCode("")
-      setNotice(vi ? "Đã gửi mã mới. Mã cũ không còn hiệu lực." : "A new code was sent. The previous code is no longer valid.")
+      setNotice(t("A new code may have been sent. The previous code is no longer valid."))
     } catch (cause) {
       setError(getAuthErrorMessage(cause, language))
     } finally { setBusy(false) }
@@ -64,16 +89,16 @@ export default function EmailOTPForm(props: Props) {
 
   return (
     <form className="mt-6 space-y-4" onSubmit={verify}>
-      <h2 className="font-semibold">{vi ? "Xác minh email" : "Verify your email"}</h2>
-      <p className="text-sm text-muted-foreground">{vi ? "Nhập mã 6 chữ số vừa gửi đến email của bạn. Không chia sẻ mã này." : "Enter the 6-digit code sent to your email. Never share this code."}</p>
-      <label htmlFor="email-otp" className="text-sm font-medium">{vi ? "Mã OTP" : "Verification code"}</label>
+      <h2 className="font-semibold">{t("Verify your email")}</h2>
+      <p className="text-sm text-muted-foreground">{t("Enter the 6-digit code if you received one. If you started sign-up, or an account is eligible, the code was sent by email. Never share it.")}</p>
+      <label htmlFor="email-otp" className="text-sm font-medium">{t("Verification code")}</label>
       <Input id="email-otp" type="text" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={event => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} disabled={busy || remaining === 0} />
-      <p className="text-sm text-muted-foreground" role="status">{remaining > 0 ? (vi ? `Mã hết hạn sau ${remaining} giây.` : `Code expires in ${remaining} seconds.`) : (vi ? "Mã đã hết hạn. Vui lòng bắt đầu lại." : "Code expired. Please start again.")}</p>
+      <p className="text-sm text-muted-foreground" role="status">{remaining > 0 ? t("Code expires in {seconds} seconds.", { seconds: remaining }) : t("Code expired. Please start again.")}</p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {notice && <p role="status" className="text-sm">{notice}</p>}
-      <Button type="submit" className="w-full" disabled={busy || code.length !== 6 || remaining === 0}>{vi ? "Xác minh" : "Verify"}</Button>
-      <Button type="button" variant="outline" className="w-full" disabled={busy || wait > 0 || remaining === 0} onClick={() => void resend()}>{vi ? "Gửi lại mã" : "Resend code"}{wait > 0 ? ` (${wait}s)` : ""}</Button>
-      <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={onCancel}>{vi ? "Quay lại" : "Go back"}</Button>
+      <Button type="submit" className="w-full" disabled={busy || code.length !== 6 || remaining === 0}>{t("Verify")}</Button>
+      <Button type="button" variant="outline" className="w-full" disabled={busy || wait > 0 || remaining === 0} onClick={() => void resend()}>{t("Resend code")}{wait > 0 ? ` (${wait}s)` : ""}</Button>
+      <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={onCancel}>{t("Go back")}</Button>
     </form>
   )
 }

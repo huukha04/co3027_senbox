@@ -20,7 +20,7 @@ from app.features.admins.schemas import AdminTokenResponse
 from app.features.auth.repositories import AuthRepository
 from app.shared.services.password import PasswordService
 from app.shared.services.tokens import AccessTokenService
-from app.features.auth.schemas import TokenResponse
+from app.features.auth.schemas import PasswordResetResponse, TokenResponse
 
 TTL = 300
 MAX_ATTEMPTS = 5
@@ -83,7 +83,16 @@ def admin_email(admin: Admin) -> str:
   return str(email).strip().lower()
 
 
-def issue(db: Session, email: str, password_hash: str, purpose: str, user_id=None, admin_id=None):
+def issue(
+  db: Session,
+  email: str,
+  password_hash: str,
+  purpose: str,
+  user_id=None,
+  admin_id=None,
+  *,
+  send_email: bool = True,
+):
   # A random bearer challenge is bound to the password-verified user/purpose.
   now = int(time.time())
   challenge = secrets.token_urlsafe(32)
@@ -94,20 +103,36 @@ def issue(db: Session, email: str, password_hash: str, purpose: str, user_id=Non
                         password_hash=credential_fingerprint(password_hash) if purpose != "register" else password_hash, digest=otp_digest(key, code),
                         expires_at=now + TTL, sent_at=now, attempts=0, used=0))
   db.commit()
-  try:
-    send_otp(email, code)
-  except HTTPException:
-    db.execute(delete(EmailChallenge).where(EmailChallenge.key == key))
-    db.commit()
-    raise
+  if send_email:
+    try:
+      send_otp(email, code)
+    except HTTPException:
+      db.execute(delete(EmailChallenge).where(EmailChallenge.key == key))
+      db.commit()
+      raise
   return {"otp_required": True, "challenge_id": challenge, "expires_in": max(0, now + TTL - int(time.time())), "resend_after": RESEND_SECONDS}
 
 
-def verify(db: Session, challenge: str, code: str, *, admin: bool = False) -> TokenResponse | AdminTokenResponse:
+def verify(
+  db: Session,
+  challenge: str,
+  code: str,
+  *,
+  admin: bool = False,
+  new_password: str | None = None,
+) -> TokenResponse | AdminTokenResponse | PasswordResetResponse:
   now = int(time.time())
   key = key_for(challenge)
   row = db.get(EmailChallenge, key)
-  if row is None or (row.purpose == "admin_login") != admin or row.used or row.expires_at <= now or row.attempts >= MAX_ATTEMPTS:
+  if row is None:
+    raise invalid()
+  if admin:
+    purpose_matches = row.purpose == "admin_login" and new_password is None
+  elif new_password is not None:
+    purpose_matches = row.purpose == "password_reset"
+  else:
+    purpose_matches = row.purpose in {"register", "login", "otp_login"}
+  if not purpose_matches or row.used or row.expires_at <= now or row.attempts >= MAX_ATTEMPTS:
     raise invalid()
   good = hmac.compare_digest(row.digest, otp_digest(key, code))
   # Compare-and-swap prevents concurrent verification/resend or two successes,
@@ -146,6 +171,21 @@ def verify(db: Session, challenge: str, code: str, *, admin: bool = False) -> To
       user = repo.find_user_by_id(row.user_id)
       if user is None or user.active_at is None or user.email != row.email or not hmac.compare_digest(credential_fingerprint(user.password_hash), row.password_hash):
         raise invalid()
+    elif row.purpose == "otp_login":
+      user = repo.find_user_by_id(row.user_id)
+      if user is None or user.active_at is None or user.email != row.email or not hmac.compare_digest(credential_fingerprint(user.password_hash), row.password_hash):
+        raise invalid()
+    elif row.purpose == "password_reset":
+      user = repo.find_user_by_id(row.user_id)
+      if user is None or user.active_at is None or user.email != row.email or not hmac.compare_digest(credential_fingerprint(user.password_hash), row.password_hash):
+        raise invalid()
+      if new_password is None:
+        raise invalid()
+      user.password_hash = PasswordService().hash(new_password)
+      response = PasswordResetResponse(password_reset=True)
+      db.execute(delete(EmailChallenge).where(EmailChallenge.key == key))
+      db.commit()
+      return response
     else:
       raise invalid()
     response = token_response(user)
@@ -186,10 +226,12 @@ def resend(db: Session, challenge: str, *, admin: bool = False):
     db.rollback()
     raise invalid()
   db.commit()
-  try:
-    send_otp(email, code)
-  except HTTPException:
-    db.execute(delete(EmailChallenge).where(EmailChallenge.key == key, EmailChallenge.digest == new_digest))
-    db.commit()
-    raise
+  should_send = admin or row.purpose == "register" or row.user_id is not None
+  if should_send:
+    try:
+      send_otp(email, code)
+    except HTTPException:
+      db.execute(delete(EmailChallenge).where(EmailChallenge.key == key, EmailChallenge.digest == new_digest))
+      db.commit()
+      raise
   return {"otp_required": True, "challenge_id": challenge, "expires_in": max(0, expires_at - int(time.time())), "resend_after": RESEND_SECONDS}

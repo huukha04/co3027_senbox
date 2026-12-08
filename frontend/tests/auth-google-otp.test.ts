@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import axiosInstance from "@/api/axiosInstance"
-import { loginWithApi, registerWithApi, isOTPChallenge, verifyEmailOTP, resendEmailOTP, startGoogleSignIn, redeemGoogleSignIn, safeAuthRedirect } from "@/api/auth"
+import { loginWithApi, registerWithApi, isOTPChallenge, verifyEmailOTP, resendEmailOTP, startGoogleSignIn, redeemGoogleSignIn, safeAuthRedirect, requestPasswordlessLogin, requestPasswordReset, completePasswordReset } from "@/api/auth"
 import { loginAdmin, verifyAdminOTP } from "@/api/admin-auth"
 
 vi.mock("@/api/axiosInstance", () => ({ default: { post: vi.fn(), get: vi.fn() } }))
@@ -30,6 +30,24 @@ describe("OTP and Google sign-in API contracts", () => {
     await resendEmailOTP(challenge.challenge_id)
     expect(await verifyEmailOTP(challenge.challenge_id, "012345")).toMatchObject({ accessToken: token.access_token })
     expect(post).toHaveBeenNthCalledWith(2, "/auth/otp/verify", { challenge_id: challenge.challenge_id, code: "012345" })
+  })
+  it("requests passwordless sign-in and password-reset challenges", async () => {
+    post.mockResolvedValueOnce({ data: challenge }).mockResolvedValueOnce({ data: challenge })
+    expect(await requestPasswordlessLogin("person@example.test")).toEqual(challenge)
+    expect(await requestPasswordReset("person@example.test")).toEqual(challenge)
+    expect(post).toHaveBeenNthCalledWith(1, "/auth/otp/login/request", { email: "person@example.test" }, { timeout: 30000 })
+    expect(post).toHaveBeenNthCalledWith(2, "/auth/password-reset/request", { email: "person@example.test" }, { timeout: 30000 })
+  })
+  it("submits a reset code and new password without creating a session", async () => {
+    post.mockResolvedValueOnce({ data: { password_reset: true } })
+    expect(await completePasswordReset(challenge.challenge_id, "012345", "new-password"))
+      .toEqual({ password_reset: true })
+    expect(post).toHaveBeenCalledWith("/auth/password-reset/verify", {
+      challenge_id: challenge.challenge_id,
+      code: "012345",
+      new_password: "new-password",
+    }, { timeout: 30000 })
+    expect(localStorage.getItem("accessToken")).toBeNull()
   })
   it("admin OTP stores only an admin token after the second step", async () => {
     post.mockResolvedValueOnce({ data: challenge }).mockResolvedValueOnce({ data: { access_token: "unit-admin-token" } })

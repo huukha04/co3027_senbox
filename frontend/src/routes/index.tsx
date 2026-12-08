@@ -42,6 +42,7 @@ import RecommendationResultPage from "@/pages/customer/recommendation-result"
 import SearchCategoryListingPage from "@/pages/customer/search-category-listing"
 import CustomerRegisterPage from "@/pages/customer/auth/register"
 import CustomerLoginPage from "@/pages/customer/auth/login"
+import PasswordResetPage from "@/pages/customer/auth/password-reset"
 import SubscriptionManagementPage from "@/pages/customer/subscription-management"
 import SupportPage from "@/pages/customer/support"
 import { BlogArticlePage, BlogPage } from "@/pages/customer/blog"
@@ -86,6 +87,7 @@ export const router = createBrowserRouter([
       { path: "admin/login", element: <AdminSignInPage /> },
       { path: "login", element: <CustomerLoginPage /> },
       { path: "register", element: <CustomerRegisterPage /> },
+      { path: "forgot-password", element: <PasswordResetPage /> },
     ],
   },
   {

@@ -125,7 +125,7 @@ export function useSeoDefaults({ description, noindex = false }: { description: 
   }, [description, noindex, pathname, language])
 }
 
-const PRIVATE_PREFIXES = ["/admin", "/account", "/checkout", "/payment", "/login", "/register", "/pet-profile"]
+const PRIVATE_PREFIXES = ["/admin", "/account", "/checkout", "/payment", "/login", "/register", "/forgot-password", "/pet-profile"]
 
 export function isPrivatePath(pathname: string): boolean {
   return PRIVATE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))

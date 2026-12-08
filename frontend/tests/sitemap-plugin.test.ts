@@ -22,5 +22,6 @@ it.each([
   expect(fetchProducts).toHaveBeenCalledWith(expectedUrl, expect.objectContaining({ signal: expect.any(AbortSignal) }))
   const sitemap = emitFile.mock.calls.find(([asset]) => asset.fileName === "sitemap.xml")?.[0].source
   expect(sitemap).toContain("/products/test-item</loc>")
-  expect(emitFile.mock.calls.some(([asset]) => asset.fileName === "robots.txt")).toBe(true)
+  const robots = emitFile.mock.calls.find(([asset]) => asset.fileName === "robots.txt")?.[0].source
+  expect(robots).toContain("Disallow: /forgot-password")
 })

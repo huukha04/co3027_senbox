@@ -74,6 +74,14 @@ def login(client, email="person@example.com", password="strong-password"):
   return client.post("/auth/login", json={"email": email, "password": password})
 
 
+def request_passwordless_login(client, email="person@example.com"):
+  return client.post("/auth/otp/login/request", json={"email": email})
+
+
+def request_password_reset(client, email="person@example.com"):
+  return client.post("/auth/password-reset/request", json={"email": email})
+
+
 def verify(client, challenge, code, admin=False):
   route = "/auth/admin/otp/verify" if admin else "/auth/otp/verify"
   return client.post(route, json={"challenge_id": challenge, "code": code})
@@ -113,6 +121,94 @@ def test_login_no_token_until_otp_and_wrong_password_does_not_send(auth_env):
   assert ok.status_code == 200
   assert AccessTokenService().decode(ok.json()["access_token"]) == user_id
   assert verify(client, challenge, code).status_code == 401
+
+
+def test_passwordless_otp_login_requires_a_valid_email_code(auth_env):
+  client, Session, sent = auth_env
+  user_id = new_user(Session)
+  response = request_passwordless_login(client)
+  assert response.status_code == 200
+  assert response.json()["otp_required"] is True
+  assert sent[-1][0] == "person@example.com"
+  challenge = response.json()["challenge_id"]
+  assert "access_token" not in response.json()
+  result = verify(client, challenge, sent[-1][1])
+  assert result.status_code == 200
+  assert AccessTokenService().decode(result.json()["access_token"]) == user_id
+  assert verify(client, challenge, sent[-1][1]).status_code == 401
+
+
+def test_passwordless_login_does_not_disclose_unknown_email(auth_env):
+  client, Session, sent = auth_env
+  response = request_passwordless_login(client, "unknown@example.com")
+  assert response.status_code == 200
+  assert response.json()["otp_required"] is True
+  assert not sent
+  challenge = response.json()["challenge_id"]
+  assert verify(client, challenge, "000000").status_code == 401
+  with Session() as db:
+    row = db.get(EmailChallenge, email_otp.key_for(challenge))
+    row.sent_at -= 61
+    db.commit()
+  assert client.post("/auth/otp/resend", json={"challenge_id": challenge}).status_code == 200
+  assert not sent
+
+
+def test_password_reset_changes_password_only_after_email_code(auth_env):
+  client, Session, sent = auth_env
+  user_id = new_user(Session)
+  response = request_password_reset(client)
+  assert response.status_code == 200
+  assert response.json()["otp_required"] is True
+  assert sent[-1][0] == "person@example.com"
+  challenge = response.json()["challenge_id"]
+  code = sent[-1][1]
+  wrong = "000000" if code != "000000" else "000001"
+  payload = {"challenge_id": challenge, "code": wrong, "new_password": "updated-password"}
+  assert client.post("/auth/password-reset/verify", json=payload).status_code == 401
+  with Session() as db:
+    user = db.get(User, user_id)
+    assert PasswordService().verify("strong-password", user.password_hash)
+  payload["code"] = code
+  result = client.post("/auth/password-reset/verify", json=payload)
+  assert result.status_code == 200
+  assert result.json() == {"password_reset": True}
+  assert verify(client, challenge, code).status_code == 401
+  with Session() as db:
+    user = db.get(User, user_id)
+    assert PasswordService().verify("updated-password", user.password_hash)
+    assert not PasswordService().verify("strong-password", user.password_hash)
+  assert login(client, password="strong-password").status_code == 401
+  assert login(client, password="updated-password").json()["otp_required"] is True
+
+
+def test_password_reset_does_not_disclose_unknown_email(auth_env):
+  client, Session, sent = auth_env
+  response = request_password_reset(client, "unknown@example.com")
+  assert response.status_code == 200
+  assert response.json()["otp_required"] is True
+  assert not sent
+  challenge = response.json()["challenge_id"]
+  assert client.post("/auth/password-reset/verify", json={
+    "challenge_id": challenge,
+    "code": "000000",
+    "new_password": "updated-password",
+  }).status_code == 401
+  assert not sent
+
+
+def test_password_reset_challenge_is_not_valid_for_login_otp(auth_env):
+  client, Session, sent = auth_env
+  new_user(Session)
+  challenge = request_password_reset(client).json()["challenge_id"]
+  code = sent[-1][1]
+  assert verify(client, challenge, code).status_code == 401
+  result = client.post("/auth/password-reset/verify", json={
+    "challenge_id": challenge,
+    "code": code,
+    "new_password": "updated-password",
+  })
+  assert result.status_code == 200
 
 
 def test_five_wrong_attempts_block_even_correct_code(auth_env):

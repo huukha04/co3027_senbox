@@ -25,7 +25,7 @@ const STATIC_ROUTES: ReadonlyArray<{ path: string; priority: string; changefreq:
   { path: "/privacy", priority: "0.2", changefreq: "yearly" },
 ]
 
-const DISALLOWED = ["/admin", "/account", "/checkout", "/payment", "/login", "/register", "/pet-profile"]
+const DISALLOWED = ["/admin", "/account", "/checkout", "/payment", "/login", "/register", "/forgot-password", "/pet-profile"]
 
 function escapeXml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")

@@ -1,6 +1,6 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { getAuthErrorMessage, loginWithApi, isOTPChallenge, safeAuthRedirect, type AuthSession, type OTPChallenge, redeemGoogleSignIn, GOOGLE_REDIRECT_KEY } from "@/api/auth"
+import { getAuthErrorMessage, loginWithApi, isOTPChallenge, safeAuthRedirect, type AuthSession, type OTPChallenge, redeemGoogleSignIn, GOOGLE_REDIRECT_KEY, requestPasswordlessLogin } from "@/api/auth"
 import { useCustomerAuth } from "@/components/common/customer-auth-context"
 import {
   useLanguage,
@@ -23,6 +23,12 @@ const translations: PageTranslations = {
     "and acknowledge the": "and acknowledge the",
     "Privacy policy": "Privacy policy",
     "Đang đăng nhập...": "Signing in...",
+    "Đang gửi mã...": "Sending code...",
+    "Vui lòng nhập email để nhận mã đăng nhập nếu tài khoản tồn tại.": "Enter your email to receive a sign-in code if an account exists.",
+    "Quên mật khẩu?": "Forgot password?",
+    "Đăng nhập bằng mã email": "Sign in with email code",
+    "Đăng nhập bằng mật khẩu": "Sign in with password",
+    "Gửi mã đăng nhập": "Send sign-in code",
     "Chưa có tài khoản?": "Don't have an account?",
     "Đăng ký": "Create account",
   },
@@ -36,6 +42,12 @@ const translations: PageTranslations = {
     "and acknowledge the": "và xác nhận đã đọc",
     "Privacy policy": "Chính sách quyền riêng tư",
     "Đang đăng nhập...": "Đang đăng nhập...",
+    "Đang gửi mã...": "Đang gửi mã...",
+    "Vui lòng nhập email để nhận mã đăng nhập nếu tài khoản tồn tại.": "Nhập email để nhận mã đăng nhập nếu tài khoản tồn tại.",
+    "Quên mật khẩu?": "Quên mật khẩu?",
+    "Đăng nhập bằng mã email": "Đăng nhập bằng mã email",
+    "Đăng nhập bằng mật khẩu": "Đăng nhập bằng mật khẩu",
+    "Gửi mã đăng nhập": "Gửi mã đăng nhập",
     "Chưa có tài khoản?": "Chưa có tài khoản?",
     "Đăng ký": "Đăng ký",
   },
@@ -57,6 +69,7 @@ export default function CustomerLoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [legalAccepted, setLegalAccepted] = useState(false)
   const [challenge, setChallenge] = useState<OTPChallenge | null>(null)
+  const [passwordless, setPasswordless] = useState(false)
 
   function finish(session: AuthSession) {
     signIn(session.user, session.accessToken)
@@ -94,9 +107,13 @@ export default function CustomerLoginPage() {
     setFormError("")
     setIsSubmitting(true)
     try {
-      const session = await loginWithApi({ email, password })
-      if (isOTPChallenge(session)) setChallenge(session)
-      else finish(session)
+      if (passwordless) {
+        setChallenge(await requestPasswordlessLogin(email))
+      } else {
+        const session = await loginWithApi({ email, password })
+        if (isOTPChallenge(session)) setChallenge(session)
+        else finish(session)
+      }
     } catch (error: unknown) {
       setFormError(getAuthErrorMessage(error, language))
     } finally {
@@ -117,7 +134,9 @@ export default function CustomerLoginPage() {
     <section>
       <h1 className="text-2xl font-bold">{t("Đăng nhập")}</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        {t("Đăng nhập bằng tài khoản SenBox của bạn.")}
+        {passwordless
+          ? t("Vui lòng nhập email để nhận mã đăng nhập nếu tài khoản tồn tại.")
+          : t("Đăng nhập bằng tài khoản SenBox của bạn.")}
       </p>
 
       {googleStatus === "error" && <p role="alert" className="mt-4 text-sm text-destructive">{language === "vi" ? "Không thể đăng nhập Google. Hãy thử lại hoặc dùng mật khẩu nếu email đã có tài khoản." : "Google sign-in failed. Try again or use your password if the email is already registered."}</p>}
@@ -133,7 +152,7 @@ export default function CustomerLoginPage() {
             required
           />
         </div>
-        <div className="space-y-2">
+        {!passwordless && <div className="space-y-2">
           <label htmlFor="login-password" className="text-sm font-medium">{t("Mật khẩu")}</label>
           <Input
             id="login-password"
@@ -143,7 +162,7 @@ export default function CustomerLoginPage() {
             maxLength={128}
             required
           />
-        </div>
+        </div>}
         <div className="flex items-start gap-2 text-sm leading-5 text-muted-foreground">
           <input
             id="login-legal-consent"
@@ -173,9 +192,23 @@ export default function CustomerLoginPage() {
           aria-busy={isSubmitting}
           className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
         >
-          {isSubmitting ? t("Đang đăng nhập...") : t("Đăng nhập")}
+          {isSubmitting
+            ? t(passwordless ? "Đang gửi mã..." : "Đang đăng nhập...")
+            : t(passwordless ? "Gửi mã đăng nhập" : "Đăng nhập")}
         </Button>
       </form>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <Link to="/forgot-password" className="font-medium text-primary hover:underline">
+          {t("Quên mật khẩu?")}
+        </Link>
+        <button
+          type="button"
+          className="font-medium text-primary hover:underline"
+          onClick={() => { setPasswordless((current) => !current); setFormError("") }}
+        >
+          {t(passwordless ? "Đăng nhập bằng mật khẩu" : "Đăng nhập bằng mã email")}
+        </button>
+      </div>
       <GoogleSignIn accepted={legalAccepted} redirectUrl={redirectUrl} />
       </>}
 

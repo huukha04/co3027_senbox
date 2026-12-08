@@ -139,6 +139,19 @@ def test_otp_verification_has_global_challenge_limit_across_client_ips():
   assert limiter.consume("/auth/admin/otp/verify", "global-account", challenge).allowed
 
 
+@pytest.mark.parametrize("route,account", [
+  ("/auth/otp/login/request", "person@example.com"),
+  ("/auth/password-reset/request", "person@example.com"),
+  ("/auth/password-reset/verify", "opaque-challenge"),
+])
+def test_new_email_auth_routes_use_account_and_ip_limits(route, account):
+  application = make_app(login_ip_limit=10, login_account_limit=1)
+  limiter = application.state.login_rate_limiter
+  assert limiter.consume(route, "client-ip", account).allowed
+  assert not limiter.consume(route, "client-ip", account).allowed
+  assert limiter.consume(route, "other-client-ip", account).allowed
+
+
 def test_otp_http_endpoint_is_rate_limited_even_for_invalid_payloads():
   application = make_app(login_ip_limit=2, login_account_limit=2)
   with TestClient(application) as client:

@@ -22,7 +22,9 @@ logger = logging.getLogger(__name__)
 LOGIN_PATHS = {
   "/auth/login": "email", "/auth/admin/login": "username",
   "/auth/register": "email", "/auth/otp/verify": "challenge_id",
-  "/auth/otp/resend": "challenge_id", "/auth/google/start": None,
+  "/auth/otp/resend": "challenge_id", "/auth/otp/login/request": "email",
+  "/auth/password-reset/request": "email", "/auth/password-reset/verify": "challenge_id",
+  "/auth/google/start": None,
   "/auth/google/redeem": None,
   "/auth/admin/otp/verify": "challenge_id", "/auth/admin/otp/resend": "challenge_id",
 }
@@ -113,7 +115,11 @@ class LoginProtectionMiddleware:
       return
     # OTP issuance and verification also have a global account/challenge limit,
     # independent of changing client IPs.
-    if account and path in {"/auth/login", "/auth/admin/login", "/auth/register", "/auth/otp/verify", "/auth/otp/resend", "/auth/admin/otp/verify", "/auth/admin/otp/resend"}:
+    if account and path in {
+      "/auth/login", "/auth/admin/login", "/auth/register", "/auth/otp/verify",
+      "/auth/otp/resend", "/auth/otp/login/request", "/auth/password-reset/request",
+      "/auth/password-reset/verify", "/auth/admin/otp/verify", "/auth/admin/otp/resend",
+    }:
       if not await self._consume(scope, receive, send, path, "global-account", account):
         return
     consumed = False

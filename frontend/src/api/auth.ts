@@ -87,6 +87,29 @@ export async function resendEmailOTP(challengeId: string): Promise<OTPChallenge>
   return data
 }
 
+export async function requestPasswordlessLogin(email: string): Promise<OTPChallenge> {
+  const { data } = await axiosInstance.post<OTPChallenge>("/auth/otp/login/request", { email }, { timeout: 30_000 })
+  return data
+}
+
+export async function requestPasswordReset(email: string): Promise<OTPChallenge> {
+  const { data } = await axiosInstance.post<OTPChallenge>("/auth/password-reset/request", { email }, { timeout: 30_000 })
+  return data
+}
+
+export async function completePasswordReset(
+  challengeId: string,
+  code: string,
+  newPassword: string,
+): Promise<{ password_reset: boolean }> {
+  const { data } = await axiosInstance.post<{ password_reset: boolean }>(
+    "/auth/password-reset/verify",
+    { challenge_id: challengeId, code, new_password: newPassword },
+    { timeout: 30_000 },
+  )
+  return data
+}
+
 export async function getAuthOptions(): Promise<{ email_otp_enabled: boolean; google_enabled: boolean }> {
   const { data } = await axiosInstance.get("/auth/options")
   return data

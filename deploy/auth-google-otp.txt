@@ -2,7 +2,7 @@ SENBOX — GOOGLE OAUTH2/OIDC VÀ OTP EMAIL (NHÁNH DEPLOY)
 
 1. Phạm vi và thiết kế
 - Giữ nguyên RBAC Root/Staff/Customer/Guest, Argon2, JWT Bearer HS256 30 phút mặc định, rate limiter Redis và toàn bộ gói Payment Recovery. Không đổi DNS, Tunnel, PayOS hay dữ liệu hiện có.
-- Customer đăng ký: khi APP_EMAIL_OTP_ENABLED=true, /auth/register tạo challenge, gửi OTP, CHƯA tạo tài khoản, chưa cấp JWT. /auth/otp/verify mới tạo tài khoản và cấp JWT. Customer login: kiểm tra Argon2 -> OTP -> JWT. Nếu tắt cờ, giữ cơ chế cũ để không khóa người dùng trước khi cấu hình SMTP.
+- Customer đăng ký: khi APP_EMAIL_OTP_ENABLED=true, /auth/register tạo challenge, gửi OTP, CHƯA tạo tài khoản, chưa cấp JWT. /auth/otp/verify mới tạo tài khoản và cấp JWT. Customer login: kiểm tra Argon2 -> OTP -> JWT. Đăng nhập OTP không mật khẩu dùng /auth/otp/login/request rồi /auth/otp/verify. Đặt lại mật khẩu dùng /auth/password-reset/request rồi /auth/password-reset/verify; email không tồn tại nhận cùng dạng phản hồi nhưng không được gửi mail. Reset không thu hồi JWT đã cấp; chúng hết hạn theo exp. Nếu tắt cờ, giữ cơ chế cũ để không khóa người dùng trước khi cấu hình SMTP.
 - Admin OTP tùy chọn riêng: APP_ADMIN_EMAIL_OTP_ENABLED=true, root nhận mã ở APP_ROOT_ADMIN_OTP_EMAIL; staff nhận tại email trong DB. Thiếu email hoặc gửi thất bại -> 503, không cấp JWT. Admin không sử dụng Google và challenge admin không thể dùng ở endpoint customer (hoặc ngược lại).
 - Mã 6 chữ số sinh từ secrets.randbelow, chỉ lưu HMAC-SHA256 theo challenge/secret. Challenge ID random 32 bytes, DB lưu hash. Hạn 300s, tối đa 5 lần nhập, resend chờ 60s, mã cũ hết hiệu lực, không gia hạn challenge hoặc reset số lần nhập. Cập nhật compare-and-swap DB để tránh dùng mã hai lần đồng thời. Kiểm tra tài khoản còn active, email và fingerprint password_hash trước khi cấp JWT. Challenge registration tạm lưu Argon2 hash, không lưu mật khẩu thô; dọn dữ liệu hết hạn theo worker mỗi 60s.
 - Redis rate limit (production) theo IP và account/challenge; giới hạn body. Cấu hình mặc định login IP 10/60s, account 5/60s; endpoint verify/resend bị giới hạn, challenge tối đa 5 lần độc lập. Không có fallback bỏ qua OTP nếu SMTP/DB lỗi.
@@ -17,6 +17,9 @@ POST /auth/login                     -> 200 TokenResponse hoặc OTPChallengeRes
 GET  /auth/options                   -> google_enabled, email_otp_enabled
 POST /auth/otp/verify                -> JWT customer sau mã đúng
 POST /auth/otp/resend                -> challenge sau gửi lại
+POST /auth/otp/login/request         -> yêu cầu OTP đăng nhập không mật khẩu
+POST /auth/password-reset/request    -> yêu cầu mã khôi phục qua email
+POST /auth/password-reset/verify     -> đặt mật khẩu mới, sau đó đăng nhập lại
 POST /auth/admin/login               -> AdminTokenResponse hoặc OTPChallengeResponse
 POST /auth/admin/otp/verify          -> JWT admin sau mã đúng
 POST /auth/admin/otp/resend          -> challenge admin sau gửi lại
@@ -77,12 +80,14 @@ npm test
 npm run build
 
 Chạy trọng tâm: python backend/scripts/run_checks.py -k 'auth_google_otp or login_security or auth_services or auth_usecases or admin_auth'.
-Các test mới: backend/tests/test_auth_google_otp.py (24 case), thêm 2 test limiter trong test_login_security.py, frontend/tests/auth-google-otp.test.ts (10 case). Gói bàn giao có evidence/auth-tests.log, auth-tests.xml cho 24 test đã chạy trong harness SQLite: provider SMTP/Google giả lập, SQLAlchemy/JWT/RSA thật, pwdlib adapter thay bằng Argon2-cffi do thiếu dependency; DB engine adapter do psycopg không cài được. Đó là smoke/regression phạm vi hẹp, KHÔNG phải full deploy/production. Test limiter Redis thật, frontend Vitest/build, PostgreSQL concurrency, Docker và Google/SMTP thật chưa chạy. Không dùng số test từ manifest gói trước như kết quả mới.
+Các test auth mới và giới hạn request nằm trong backend/tests/test_auth_google_otp.py và backend/tests/test_login_security.py; frontend/tests/auth-google-otp.test.ts kiểm tra hợp đồng API. Gói bàn giao có evidence/auth-tests.log, auth-tests.xml cho các test đã chạy trong harness SQLite: provider SMTP/Google giả lập, SQLAlchemy/JWT/RSA thật, pwdlib adapter thay bằng Argon2-cffi do thiếu dependency; DB engine adapter do psycopg không cài được. Đó là smoke/regression phạm vi hẹp, KHÔNG phải full deploy/production. Test limiter Redis thật, frontend Vitest/build, PostgreSQL concurrency, Docker và Google/SMTP thật chưa chạy. Không dùng số test từ manifest gói trước như kết quả mới.
 
 Demo checklist:
 [ ] /api/auth/options báo Google và OTP bật.
 [ ] Đăng ký mới -> nhận email OTP -> nhập đúng -> account được tạo/JWT.
 [ ] Đăng nhập mật khẩu đúng -> chưa có JWT -> OTP sai/hết hạn bị từ chối.
+[ ] Đăng nhập chỉ bằng email OTP -> mã đúng mới cấp JWT; email chưa đăng ký không được tiết lộ.
+[ ] Đặt lại mật khẩu -> mã OTP hợp lệ đổi mật khẩu; mã sai/hết hạn/đã dùng bị từ chối.
 [ ] Gửi lại mã sau 60s -> mã cũ không dùng được; nhập đúng và thử replay bị từ chối.
 [ ] Google test user -> consent -> callback -> confirm -> vào trang Customer.
 [ ] Google cancel/sai state -> không đăng nhập; email đã có local account không tự liên kết.
