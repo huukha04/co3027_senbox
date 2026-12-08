@@ -25,17 +25,18 @@ const STATIC_ROUTES: ReadonlyArray<{ path: string; priority: string; changefreq:
   { path: "/privacy", priority: "0.2", changefreq: "yearly" },
 ]
 
-const DISALLOWED = ["/admin", "/account", "/checkout", "/payment", "/login", "/register", "/pet-profile"]
+const DISALLOWED = ["/admin", "/account", "/checkout", "/payment", "/login", "/register", "/forgot-password", "/pet-profile"]
 
 function escapeXml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 }
 
-async function fetchProductSlugs(apiUrl: string): Promise<string[]> {
+async function fetchProductSlugs(apiUrl: string, siteUrl: string): Promise<string[]> {
   const slugs: string[] = []
   try {
+    const apiBase = new URL(apiUrl, new URL(siteUrl).origin).href.replace(/\/+$/, "")
     for (let offset = 0; offset < 10_000; offset += 100) {
-      const response = await fetch(`${apiUrl.replace(/\/+$/, "")}/products?limit=100&offset=${offset}`, {
+      const response = await fetch(`${apiBase}/products?limit=100&offset=${offset}`, {
         signal: AbortSignal.timeout(5000),
       })
       if (!response.ok) break
@@ -61,7 +62,7 @@ export function seoFilesPlugin({ siteUrl, apiUrl }: { siteUrl?: string; apiUrl?:
         return
       }
       const origin = siteUrl.replace(/\/+$/, "")
-      const products = apiUrl ? await fetchProductSlugs(apiUrl) : []
+      const products = apiUrl ? await fetchProductSlugs(apiUrl, origin) : []
       const today = new Date().toISOString().slice(0, 10)
       const urls = [
         ...STATIC_ROUTES.map((route) => ({ ...route, lastmod: today })),

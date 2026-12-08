@@ -195,7 +195,6 @@ export default function CartCheckoutPage() {
           : `/track-order?orderCode=${encodeURIComponent(order.order_code)}`)
       }
     } catch (cause: unknown) {
-      console.error("Could not create checkout order.", cause)
       const savedPaymentId = getSavedPaymentIdFromError(cause)
       if (paymentMethod === "PAYOS" && savedPaymentId) {
         saveCart([])
@@ -220,8 +219,8 @@ export default function CartCheckoutPage() {
         <Card className="mt-8 border-dashed border-border p-10 text-center shadow-none">
           <p className="text-lg font-semibold">{t("Your cart is empty.")}</p>
           <div className="mt-5 flex justify-center gap-3">
-            <Button render={<Link to="/products" />} className="bg-primary text-primary-foreground hover:bg-primary/90">{t("Explore products")}</Button>
-            <Button render={<Link to="/pet-box" />} variant="outline">{t("Create a pet box")}</Button>
+            <Button render={<Link to="/products" />} nativeButton={false} className="bg-primary text-primary-foreground hover:bg-primary/90">{t("Explore products")}</Button>
+            <Button render={<Link to="/pet-box" />} nativeButton={false} variant="outline">{t("Create a pet box")}</Button>
           </div>
         </Card>
       ) : (

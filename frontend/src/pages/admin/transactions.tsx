@@ -28,7 +28,7 @@ const translations: PageTranslations = {
   en: {
     "+{count} orders": "+{count} orders",
     "Transaction management": "Transaction management",
-    "Review PayOS and COD payments. Payment status is synchronized from PayOS and cannot be changed here.": "Review PayOS and COD payments. Payment status is synchronized from PayOS and cannot be changed here.",
+    "Review payment confirmations and orders that need a manual check. Status is updated by the server and cannot be changed here.": "Review payment confirmations and orders that need a manual check. Status is updated by the server and cannot be changed here.",
     Search: "Search",
     "Search payment, order, or customer email": "Search payment, order, or customer email",
     "Filter by status": "Filter by status",
@@ -36,6 +36,7 @@ const translations: PageTranslations = {
     Pending: "Pending",
     Paid: "Paid",
     Failed: "Failed",
+    "Review required": "Review required",
     "Payment code": "Payment code",
     Customer: "Customer",
     Orders: "Orders",
@@ -55,7 +56,7 @@ const translations: PageTranslations = {
   vi: {
     "+{count} orders": "+{count} đơn",
     "Transaction management": "Quản lý giao dịch",
-    "Review PayOS and COD payments. Payment status is synchronized from PayOS and cannot be changed here.": "Theo dõi thanh toán PayOS và COD. Trạng thái thanh toán đồng bộ từ PayOS và không thể sửa tại đây.",
+    "Review payment confirmations and orders that need a manual check. Status is updated by the server and cannot be changed here.": "Theo dõi xác nhận thanh toán và các đơn cần kiểm tra. Trạng thái được máy chủ cập nhật và không thể sửa tại đây.",
     Search: "Tìm kiếm",
     "Search payment, order, or customer email": "Tìm mã thanh toán, mã đơn hoặc email khách hàng",
     "Filter by status": "Lọc theo trạng thái",
@@ -63,6 +64,7 @@ const translations: PageTranslations = {
     Pending: "Đang chờ",
     Paid: "Đã thanh toán",
     Failed: "Thất bại",
+    "Review required": "Cần kiểm tra",
     "Payment code": "Mã thanh toán",
     Customer: "Khách hàng",
     Orders: "Đơn hàng",
@@ -86,6 +88,7 @@ const statusLabels: Record<AdminTransactionStatus, string> = {
   PENDING: "Pending",
   PAID: "Paid",
   FAILED: "Failed",
+  REVIEW_REQUIRED: "Review required",
 }
 
 export default function TransactionsPage() {
@@ -162,7 +165,7 @@ export default function TransactionsPage() {
       <header>
         <h1 className="text-2xl font-bold">{t("Transaction management")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {t("Review PayOS and COD payments. Payment status is synchronized from PayOS and cannot be changed here.")}
+          {t("Review payment confirmations and orders that need a manual check. Status is updated by the server and cannot be changed here.")}
         </p>
       </header>
 
@@ -186,6 +189,7 @@ export default function TransactionsPage() {
               <option value="PENDING">{t("Pending")}</option>
               <option value="PAID">{t("Paid")}</option>
               <option value="FAILED">{t("Failed")}</option>
+              <option value="REVIEW_REQUIRED">{t("Review required")}</option>
             </select>
             <Button type="submit" className="rounded-lg">{t("Search")}</Button>
           </form>

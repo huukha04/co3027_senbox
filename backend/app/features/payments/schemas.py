@@ -41,6 +41,8 @@ class AdminTransactionResponse(BaseModel):
   payos_order_code: int | None
   payos_payment_link_id: str | None
   failure_reason: str | None
+  review_reason: str | None = None
+  amount_received_vnd: int | None = None
   created_at: datetime
   orders: list[AdminTransactionOrderResponse]
 
@@ -63,6 +65,8 @@ class AdminTransactionResponse(BaseModel):
       payos_order_code=payment.payos_order_code,
       payos_payment_link_id=payment.payos_payment_link_id,
       failure_reason=payment.failure_reason,
+      review_reason=payment.review.reason if payment.review is not None else None,
+      amount_received_vnd=payment.review.amount_received_vnd if payment.review is not None else None,
       created_at=payment.created_at,
       orders=[
         AdminTransactionOrderResponse.from_order(order)

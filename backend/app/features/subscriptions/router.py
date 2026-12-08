@@ -16,6 +16,8 @@ from app.features.orders.payos import (
 )
 from app.features.orders.repositories import OrderError, OrderRepository
 from app.features.orders.schemas import CheckoutResponse
+from app.features.payments.models import OrderPaymentState, Payment
+from app.features.payments.obligations import aware_utc
 from app.features.subscriptions.models import CustomerSubscription
 from app.features.subscriptions.schemas import (
   SubscriptionActionRequest,
@@ -110,33 +112,38 @@ def renew_subscription(
   )
   if subscription is None:
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subscription not found")
-  # Customers may top up extra cycles at any time; paid cycles are queued after the remaining ones.
   if subscription.status not in {"ACTIVE", "RENEWAL_DUE", "PAYMENT_FAILED"}:
     raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Subscription cannot be renewed")
 
   repository = OrderRepository(db)
-  pending_order = db.scalar(
-    select(Order)
+  payment = db.scalar(
+    select(Payment)
+    .join(OrderPaymentState, OrderPaymentState.current_payment_id == Payment.id)
+    .join(Order, Order.id == OrderPaymentState.order_id)
     .where(
       Order.subscription_id == subscription.id,
-      Order.status == "PENDING_PAYMENT",
+      Order.subscription_cycle_number.is_(None),
+      Payment.status.in_(("PENDING", "REVIEW_REQUIRED")),
     )
-    .order_by(Order.created_at.desc()),
+    .order_by(Payment.created_at.desc())
+    .limit(1),
   )
-  if pending_order is not None:
-    payment = repository.get_latest_payment(pending_order)
-    if payment is not None and payment.status == "PENDING":
-      if not payment.payos_checkout_url:
-        try:
-          link = create_payment_link(payment)
-        except (PayOSConfigurationError, PayOSRequestError) as exc:
-          raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
-        payment.payos_payment_link_id = link["payment_link_id"]
-        payment.payos_checkout_url = link["checkout_url"]
-        payment.payos_qr_code = link["qr_code"]
-        db.commit()
-        db.refresh(payment)
+  if payment is not None:
+    response = CheckoutResponse.from_payment(payment)
+    should_start_link = payment.status == "PENDING" and not response.holds_expired and not payment.payos_checkout_url
+    db.commit()
+    if should_start_link:
+      try:
+        link = create_payment_link(payment)
+      except (PayOSConfigurationError, PayOSRequestError) as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+      payment.payos_payment_link_id = link["payment_link_id"]
+      payment.payos_checkout_url = link["checkout_url"]
+      payment.payos_qr_code = link["qr_code"]
+      db.commit()
+      db.refresh(payment)
       return CheckoutResponse.from_payment(payment)
+    return response
 
   try:
     payment = repository.create_subscription_renewal(

@@ -86,18 +86,20 @@ def test_payos_payment_info_uses_authenticated_lookup(monkeypatch) -> None:
 
   def respond(request, **_kwargs):
     requests.append(request)
+    data = {
+      "orderCode": 123456,
+      "amount": 1000,
+      "amountPaid": 1000,
+      "amountRemaining": 0,
+      "status": "PAID",
+    }
     return io.BytesIO(json.dumps({
       "code": "00",
-      "data": {
-        "orderCode": 123456,
-        "amount": 1000,
-        "amountPaid": 1000,
-        "amountRemaining": 0,
-        "status": "PAID",
-      },
+      "data": data,
+      "signature": create_signature(data, "test-checksum-key"),
     }).encode())
 
-  monkeypatch.setattr("app.features.orders.payos.urllib.request.urlopen", respond)
+  monkeypatch.setattr("app.features.orders.payos.open_payos_request", respond)
 
   info = get_payment_link_info(123456)
 
@@ -179,7 +181,7 @@ def test_manual_payment_check_settles_only_payos_confirmed_amount(monkeypatch) -
     payment.id,
     BackgroundTasks(),
     user,
-    db=object(),
+    db=SimpleNamespace(commit=lambda: None),
   )
 
   assert result == "PAID"
@@ -223,7 +225,7 @@ def test_manual_payment_check_rejects_mismatched_paid_amount(monkeypatch) -> Non
       payment.id,
       BackgroundTasks(),
       user,
-      db=object(),
+      db=SimpleNamespace(commit=lambda: None),
     )
 
   assert error.value.status_code == 409
@@ -300,7 +302,7 @@ def test_payos_http_error_includes_safe_provider_detail(monkeypatch) -> None:
       io.BytesIO(b'{"code":"401","message":"Invalid API key"}'),
     )
 
-  monkeypatch.setattr("app.features.orders.payos.urllib.request.urlopen", reject_request)
+  monkeypatch.setattr("app.features.orders.payos.open_payos_request", reject_request)
   payment = SimpleNamespace(
     id=uuid4(),
     payment_code="TEST-PAYMENT",
@@ -344,7 +346,7 @@ def test_payos_http_error_reports_plain_text_without_leaking_keys(monkeypatch) -
       io.BytesIO(f"Channel access denied: {api_key}".encode()),
     )
 
-  monkeypatch.setattr("app.features.orders.payos.urllib.request.urlopen", reject_request)
+  monkeypatch.setattr("app.features.orders.payos.open_payos_request", reject_request)
   payment = SimpleNamespace(
     id=uuid4(),
     payment_code="TEST-PAYMENT",

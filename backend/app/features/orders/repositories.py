@@ -17,16 +17,28 @@ from app.features.grooming_bookings.errors import (
 )
 from app.features.grooming_bookings.schemas import BookingCreateRequest
 from app.features.inventory.models import InventoryMovement
+from app.features.notifications.repositories import create_notification
 from app.features.orders.models import Order, OrderDetail
+from app.features.orders.reservations import (
+  ReservationError, add_order_holds, consume_holds, expected_quantities,
+  held_reservations, lock_products, release_holds, verify_order_holds,
+)
 from app.features.orders.schemas import (
   CheckoutCreateRequest,
   OrderCreateRequest,
   OrderItemRequest,
 )
-from app.features.payments.models import Payment
+from app.core.config import settings
+from app.features.payments.models import OrderPaymentState, Payment, PaymentReview
+from app.features.payments.obligations import (
+  CHECKOUT_HOLD_TTL, LockedPaymentObligation, aware_utc, booking_starts_at,
+  lock_payment_bookings, lock_payment_obligation,
+)
 from app.features.pets.models import PetProfile
 from app.features.products.models import Product
 from app.features.subscriptions.models import CustomerSubscription
+
+
 from app.shared.sorting import SortDirection, sort_clauses
 
 
@@ -105,15 +117,38 @@ def _payos_code() -> int:
   return secrets.randbelow(9_000_000_000_000) + 1_000_000_000_000
 
 
+def _idempotent_guest_token(payment_id: UUID, key_hash: str) -> str:
+  secret = settings.app.secret_key.get_secret_value().encode("utf-8")
+  message = f"guest-payment:{payment_id}:{key_hash}".encode("utf-8")
+  return hmac.new(secret, message, hashlib.sha256).hexdigest()
+
+
 class OrderRepository:
   def __init__(self, db: Session) -> None:
     self.db = db
+
+  def get_checkout_by_idempotency_key(self, key_hash: str) -> Payment | None:
+    return self.db.scalar(
+      select(Payment).where(Payment.checkout_idempotency_key_hash == key_hash),
+    )
+
+  def restore_idempotent_guest_token(self, payment: Payment, key_hash: str) -> None:
+    if payment.customer_id is not None:
+      return
+    token = _idempotent_guest_token(payment.id, key_hash)
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    if not hmac.compare_digest(payment.guest_access_token_hash or "", token_hash):
+      raise OrderError("The saved guest payment token can no longer be recovered")
+    payment.guest_access_token = token
 
   def create_checkout(
     self,
     payload: CheckoutCreateRequest,
     customer_id: UUID | None,
     current_user: User | None,
+    *,
+    checkout_idempotency_key_hash: str | None = None,
+    checkout_payload_hash: str | None = None,
   ) -> Payment:
     has_subscription = any(item.order_type == "SUBSCRIPTION" for item in payload.items)
     if customer_id is None and has_subscription:
@@ -125,16 +160,34 @@ class OrderRepository:
       payment_method=payload.payment_method,
       status="UNPAID" if payload.payment_method == "COD" else "PENDING",
       payos_order_code=_payos_code() if payload.payment_method == "PAYOS" else None,
+      checkout_idempotency_key_hash=checkout_idempotency_key_hash,
+      checkout_payload_hash=checkout_payload_hash,
     )
+    self.db.add(payment)
+    self.db.flush()
     guest_access_token = None
     if customer_id is None:
-      guest_access_token = secrets.token_urlsafe(32)
+      guest_access_token = (
+        _idempotent_guest_token(payment.id, checkout_idempotency_key_hash)
+        if checkout_idempotency_key_hash is not None
+        else secrets.token_urlsafe(32)
+      )
       payment.guest_access_token_hash = hashlib.sha256(
         guest_access_token.encode("utf-8"),
       ).hexdigest()
-    self.db.add(payment)
-    self.db.flush()
-
+    booking = None
+    if payload.grooming is not None:
+      try:
+        booking = GroomingBookingRepository(self.db).create_checkout_booking(
+          BookingCreateRequest(
+            slot_id=payload.grooming.slot_id, pet_name=payload.grooming.pet_name,
+            note=payload.grooming.note, customer_name=payload.grooming.customer_name,
+            customer_phone=payload.grooming.customer_phone, customer_email=payload.grooming.customer_email,
+          ), current_user,
+        )
+      except (BookingCapacityError, BookingUnavailableError, CustomerProfileRequiredError) as exc:
+        raise OrderError(str(exc)) from exc
+    checkout_products = lock_products(self.db, [item.product_id for item in payload.items])
     orders: list[Order] = []
     for order_type in ("RETAIL", "SUBSCRIPTION"):
       items = [item for item in payload.items if item.order_type == order_type]
@@ -162,29 +215,12 @@ class OrderRepository:
           customer_id,
           payment,
           customer_email=str(payload.customer_email),
+          locked_products=checkout_products,
         ),
       )
 
     if payload.grooming is not None:
-      try:
-        booking = GroomingBookingRepository(self.db).create_booking(
-          BookingCreateRequest(
-            slot_id=payload.grooming.slot_id,
-            pet_name=payload.grooming.pet_name,
-            note=payload.grooming.note,
-            customer_name=payload.grooming.customer_name,
-            customer_phone=payload.grooming.customer_phone,
-            customer_email=payload.grooming.customer_email,
-          ),
-          current_user,
-          commit=False,
-        )
-      except (
-        BookingCapacityError,
-        BookingUnavailableError,
-        CustomerProfileRequiredError,
-      ) as exc:
-        raise OrderError(str(exc)) from exc
+      assert booking is not None
       grooming_order = Order(
         order_code=_order_code(),
         order_type="GROOMING",
@@ -207,6 +243,7 @@ class OrderRepository:
       orders.append(grooming_order)
 
     payment.amount_vnd = sum(order.amount_vnd for order in orders)
+    self._register_payment_states(payment, orders, booking)
     self.db.commit()
     self.db.refresh(payment)
     if guest_access_token is not None:
@@ -272,6 +309,7 @@ class OrderRepository:
         customer_email=customer.email,
       )
       payment.amount_vnd = order.amount_vnd
+    self._register_payment_states(payment, [order])
     self.db.commit()
     self.db.refresh(order)
     return order
@@ -329,9 +367,22 @@ class OrderRepository:
       subscription_id=subscription.id,
     )
     payment.amount_vnd = order.amount_vnd
+    self._register_payment_states(payment, [order])
     self.db.commit()
     self.db.refresh(payment)
     return payment
+
+  def _register_payment_states(self, payment: Payment, orders: list[Order], booking: GroomingBooking | None = None) -> None:
+    deadline = datetime.now(timezone.utc) + CHECKOUT_HOLD_TTL
+    if booking is not None:
+      deadline = min(deadline, booking_starts_at(booking))
+    for order in orders:
+      order.payment_state = OrderPaymentState(
+        current_payment_id=payment.id,
+        expires_at=deadline if payment.payment_method == "PAYOS" else None,
+      )
+      for reservation in order.stock_reservations:
+        reservation.expires_at = deadline
 
   def _build_product_order(
     self,
@@ -341,6 +392,7 @@ class OrderRepository:
     *,
     customer_email: str,
     subscription_id: UUID | None = None,
+    locked_products: dict[UUID, Product] | None = None,
   ) -> Order:
     subscription_items = [
       item for item in payload.items if item.order_type == "SUBSCRIPTION"
@@ -389,17 +441,12 @@ class OrderRepository:
       ),
     )
     line_number = 0
+    products = locked_products if locked_products is not None else lock_products(
+      self.db, [item.product_id for item in payload.items],
+    )
     for requested_item in payload.items:
-      product = self.db.scalar(
-        select(Product)
-        .where(
-          Product.id == requested_item.product_id,
-          Product.is_active.is_(True),
-          Product.deleted_at.is_(None),
-        )
-        .with_for_update(),
-      )
-      if product is None:
+      product = products.get(requested_item.product_id)
+      if product is None or not product.is_active or product.deleted_at is not None:
         raise OrderError("One or more products are unavailable")
       if requested_item.order_type == "SUBSCRIPTION" and pet is not None:
         if product.species not in (pet.species, "ALL"):
@@ -425,8 +472,6 @@ class OrderRepository:
             reason=f"COD order {order.order_code}",
           ),
         )
-      else:
-        product.reserved_quantity += reserved_quantity
 
       unit_price = (
         product.price_vnd * 90 // 100
@@ -448,6 +493,11 @@ class OrderRepository:
         ),
       )
     payment.orders.append(order)
+    if payload.payment_method == "PAYOS":
+      try:
+        add_order_holds(order, products, datetime.now(timezone.utc) + CHECKOUT_HOLD_TTL)
+      except ReservationError as exc:
+        raise OrderError(str(exc)) from exc
     return order
 
   def list_for_customer(self, customer_id: UUID) -> list[Order]:
@@ -483,8 +533,7 @@ class OrderRepository:
       .where(
         Payment.id == payment_id,
         Payment.customer_id == customer_id,
-      )
-      .with_for_update(),
+      ),
     )
 
   def get_payment_for_guest(self, payment_id: UUID, access_token: str) -> Payment | None:
@@ -493,8 +542,7 @@ class OrderRepository:
       .where(Payment.id == payment_id, Payment.customer_id.is_(None))
       .options(
         selectinload(Payment.orders).selectinload(Order.details),
-      )
-      .with_for_update(),
+      ),
     )
     if payment is None or payment.guest_access_token_hash is None:
       return None
@@ -506,30 +554,11 @@ class OrderRepository:
   def get_by_payos_code(self, payos_order_code: int) -> Payment | None:
     return self.db.scalar(
       select(Payment)
-      .where(Payment.payos_order_code == payos_order_code)
-      .with_for_update(),
+      .where(Payment.payos_order_code == payos_order_code),
     )
 
   def get_latest_payment(self, order: Order) -> Payment | None:
     return max(order.payments, key=lambda payment: payment.created_at, default=None)
-
-  def release_reserved_stock(self, payment: Payment) -> None:
-    for order in payment.orders:
-      for detail in order.details:
-        if detail.product_id is None:
-          continue
-        product = self.db.scalar(
-          select(Product)
-          .where(Product.id == detail.product_id)
-          .with_for_update(),
-        )
-        if product is None:
-          continue
-        cycles = order.subscription_cycles or 1 if detail.item_type == "SUBSCRIPTION" else 1
-        product.reserved_quantity = max(
-          0,
-          product.reserved_quantity - detail.quantity * cycles,
-        )
 
   def _create_subscription_delivery_orders(
     self,
@@ -591,36 +620,49 @@ class OrderRepository:
         raise OrderError("A prepaid cycle has no items to ship")
       payment.orders.append(delivery_order)
 
-  def settle_paid_payment(self, payment: Payment) -> None:
-    if payment.status == "PAID":
-      return
+  def settle_paid_payment(self, payment: Payment, *, commit: bool = True) -> bool:
+    locked = lock_payment_obligation(self.db, payment)
+    payment = locked.payment
+    if payment.status in {"PAID", "REVIEW_REQUIRED"}:
+      return False
     now = datetime.now(timezone.utc)
-    for order in list(payment.orders):
-      if order.status == "CONFIRMED":
-        continue
+    reason = None
+    if not locked.orders or len(locked.states) != len(locked.orders):
+      reason = "LEGACY_RESERVATION_UNKNOWN"
+    elif any(state.current_payment_id != payment.id or state.settled_payment_id is not None
+             for state in locked.states.values()):
+      reason = "SUPERSEDED_OR_ALREADY_SETTLED"
+    elif any(state.holds_expired_at is not None or (state.expires_at is not None and aware_utc(state.expires_at) <= now)
+             for state in locked.states.values()):
+      self._release_locked_holds(locked, "PAYMENT_HOLD_EXPIRED", now, expired=True)
+      self.db.flush()
+      reason = "PAYMENT_AFTER_HOLD_EXPIRED"
+    bookings = lock_payment_bookings(self.db, locked.orders)
+    if reason is None and (
+      any(order.order_type == "GROOMING" and order.id not in bookings for order in locked.orders)
+      or any(booking.status != "pending" or booking_starts_at(booking) <= now for booking in bookings.values())
+    ):
+      reason = "BOOKING_NO_LONGER_AVAILABLE"
+    rows = held_reservations(self.db, [order.id for order in locked.orders])
+    products = lock_products(self.db, [row.product_id for row in rows])
+    if reason is None:
+      try:
+        for order in locked.orders:
+          verify_order_holds(order, rows, products)
+      except ReservationError:
+        reason = "OWNED_STOCK_UNAVAILABLE"
+    if reason is not None:
+      payment.status = "REVIEW_REQUIRED"
+      payment.failure_reason = "Payment was received; fulfillment requires reconciliation"
+      if payment.review is None:
+        payment.review = PaymentReview(reason=reason, amount_received_vnd=payment.amount_vnd)
+      if commit:
+        self.db.commit()
+      return False
+    for order in locked.orders:
       if order.order_type == "RETAIL":
-        for detail in order.details:
-          if detail.product_id is None:
-            continue
-          product = self.db.scalar(
-            select(Product)
-            .where(Product.id == detail.product_id)
-            .with_for_update(),
-          )
-          if product is None or product.stock_quantity < detail.quantity:
-            raise OrderError("Reserved stock is no longer available")
-          product.reserved_quantity = max(0, product.reserved_quantity - detail.quantity)
-          quantity_before = product.stock_quantity
-          product.stock_quantity -= detail.quantity
-          self.db.add(
-            InventoryMovement(
-              product_id=product.id,
-              quantity_delta=-detail.quantity,
-              quantity_before=quantity_before,
-              quantity_after=product.stock_quantity,
-              reason=f"Paid order {order.order_code}",
-            ),
-          )
+        consume_holds(self.db, [row for row in rows if row.order_id == order.id], products,
+                      expected_quantities(order), f"Paid order {order.order_code}")
       elif order.order_type == "SUBSCRIPTION":
         subscription = (
           self.db.get(CustomerSubscription, order.subscription_id)
@@ -684,49 +726,126 @@ class OrderRepository:
           cycle_count=purchased_cycles,
           first_scheduled_at=first_scheduled_at,
         )
+        for reservation in rows:
+          if reservation.order_id == order.id:
+            reservation.expires_at = None
+      elif order.order_type == "GROOMING":
+        if order.id not in bookings:
+          raise OrderError("The paid booking is unavailable")
+        booking = bookings[order.id]
+        booking.status = "accepted"
+        if booking.customer_id is not None:
+          create_notification(self.db, booking.customer_id, "grooming.booking_accepted", {
+            "booking_id": str(booking.id), "service_name": booking.service_name,
+            "pet_name": booking.pet_name, "booking_date": booking.booking_date.isoformat(),
+            "starts_at": booking.starts_at.isoformat(), "status": booking.status,
+          })
       order.status = "CONFIRMED"
+      locked.states[order.id].settled_payment_id = payment.id
+      locked.states[order.id].expires_at = None
     payment.status = "PAID"
     payment.failure_reason = None
-    self.db.commit()
-    self.db.refresh(payment)
+    if commit:
+      self.db.commit()
+      self.db.refresh(payment)
+    return True
 
-  def fail_payment(self, payment: Payment, reason: str) -> None:
-    if payment.status == "PAID":
-      return
-    self.release_reserved_stock(payment)
+  def fail_payment(self, payment: Payment, reason: str, *, commit: bool = True) -> bool:
+    locked = lock_payment_obligation(self.db, payment)
+    payment = locked.payment
+    if payment.status in {"PAID", "FAILED", "REVIEW_REQUIRED"}:
+      return False
+    self._release_locked_holds(locked, "PAYMENT_FAILED", datetime.now(timezone.utc))
     payment.status = "FAILED"
     payment.failure_reason = reason[:500]
-    for order in payment.orders:
-      order.status = "CANCELLED"
+    for order in locked.orders:
+      state = locked.states.get(order.id)
+      if state is None or state.current_payment_id != payment.id or state.settled_payment_id is not None:
+        continue
       if order.subscription_id is not None:
         subscription = self.db.get(CustomerSubscription, order.subscription_id)
-        if subscription is not None:
+        if subscription is not None and subscription.cycles_remaining == 0:
           subscription.status = "PAYMENT_FAILED"
-    self.db.commit()
+    if commit:
+      self.db.commit()
+    return True
 
-  def reopen_payment(self, payment: Payment) -> Payment:
+  def _release_locked_holds(self, locked: LockedPaymentObligation, reason: str, now: datetime, *, expired: bool = False) -> bool:
+    orders = [order for order in locked.orders if order.id in locked.states
+              and locked.states[order.id].current_payment_id == locked.payment.id
+              and locked.states[order.id].settled_payment_id is None]
+    bookings = lock_payment_bookings(self.db, orders)
+    rows = held_reservations(self.db, [order.id for order in orders])
+    products = lock_products(self.db, [row.product_id for row in rows])
+    try:
+      release_holds(rows, products, reason)
+    except ReservationError as exc:
+      raise OrderError(str(exc)) from exc
+    for order in orders:
+      order.status = "CANCELLED"
+      state = locked.states[order.id]
+      if expired:
+        state.holds_expired_at = now
+      else:
+        state.expires_at = None
+      booking = bookings.get(order.id)
+      if booking is not None and booking.status == "pending":
+        booking.status = "cancelled"
+        booking.cancellation_reason = reason
+    return bool(orders)
+
+  def expire_payment_holds(self, payment: Payment, *, now: datetime | None = None, commit: bool = True) -> bool:
+    now = now or datetime.now(timezone.utc)
+    locked = lock_payment_obligation(self.db, payment)
+    if locked.payment.status != "PENDING" or not any(
+      state.current_payment_id == payment.id and state.settled_payment_id is None
+      and state.holds_expired_at is None and state.expires_at is not None
+      and aware_utc(state.expires_at) <= now for state in locked.states.values()
+    ):
+      return False
+    changed = self._release_locked_holds(locked, "PAYMENT_HOLD_EXPIRED", now, expired=True)
+    if commit:
+      self.db.commit()
+    return changed
+
+  def reopen_payment(self, payment: Payment, *, guest_access_token: str | None = None) -> Payment:
+    original_guest_token = guest_access_token or getattr(payment, "guest_access_token", None)
+    locked = lock_payment_obligation(self.db, payment)
+    payment = locked.payment
+    if not locked.orders or len(locked.states) != len(locked.orders):
+      raise OrderError("Legacy payment holds need reconciliation before retry")
+    current_ids = {state.current_payment_id for state in locked.states.values()}
+    if len(current_ids) != 1 or any(state.settled_payment_id is not None for state in locked.states.values()):
+      raise OrderError("The orders have already been settled or need reconciliation")
+    current = self.db.get(Payment, next(iter(current_ids)))
+    if current is not None and current.status == "PENDING":
+      if payment.customer_id is None:
+        if not original_guest_token:
+          raise OrderError("The guest payment credential is required")
+        current.guest_access_token_hash = hashlib.sha256(original_guest_token.encode()).hexdigest()
+        current.guest_access_token = original_guest_token
+      self.db.commit()
+      return current
     if payment.payment_method != "PAYOS" or payment.status != "FAILED":
       raise OrderError("Only failed PayOS payments can be retried")
-    orders = list(payment.orders)
-    for order in orders:
-      for detail in order.details:
-        if detail.product_id is None:
-          continue
-        product = self.db.scalar(
-          select(Product)
-          .where(
-            Product.id == detail.product_id,
-            Product.is_active.is_(True),
-            Product.deleted_at.is_(None),
-          )
-          .with_for_update(),
-        )
-        cycles = order.subscription_cycles or 1 if detail.item_type == "SUBSCRIPTION" else 1
-        quantity_to_reserve = detail.quantity * cycles
-        if product is None or product.stock_quantity - product.reserved_quantity < quantity_to_reserve:
-          raise OrderError(f"Insufficient stock to retry {detail.item_name}")
-        product.reserved_quantity += quantity_to_reserve
-      order.status = "PENDING_PAYMENT"
+    if current is None or current.status != "FAILED":
+      raise OrderError("Verify the current payment before creating another attempt")
+    orders = locked.orders
+    bookings = lock_payment_bookings(self.db, orders)
+    deadline = datetime.now(timezone.utc) + CHECKOUT_HOLD_TTL
+    for booking in bookings.values():
+      try:
+        GroomingBookingRepository(self.db).reopen_checkout_booking(booking)
+      except (BookingCapacityError, BookingUnavailableError) as exc:
+        raise OrderError(str(exc)) from exc
+      deadline = min(deadline, booking_starts_at(booking))
+    products = lock_products(self.db, [product_id for order in orders for product_id in expected_quantities(order)])
+    try:
+      for order in orders:
+        add_order_holds(order, products, deadline)
+        order.status = "PENDING_PAYMENT"
+    except ReservationError as exc:
+      raise OrderError(str(exc)) from exc
 
     retry = Payment(
       payment_code=_payment_code(),
@@ -737,7 +856,22 @@ class OrderRepository:
       payos_order_code=_payos_code(),
       orders=orders,
     )
+    guest_access_token = None
+    if payment.customer_id is None:
+      if not original_guest_token:
+        raise OrderError("The guest payment credential is required")
+      guest_access_token = original_guest_token
+      retry.guest_access_token_hash = hashlib.sha256(
+        guest_access_token.encode("utf-8"),
+      ).hexdigest()
     self.db.add(retry)
+    self.db.flush()
+    for state in locked.states.values():
+      state.current_payment_id = retry.id
+      state.expires_at = deadline
+      state.holds_expired_at = None
     self.db.commit()
     self.db.refresh(retry)
+    if guest_access_token is not None:
+      retry.guest_access_token = guest_access_token
     return retry

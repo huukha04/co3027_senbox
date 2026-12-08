@@ -26,7 +26,7 @@ axiosInstance.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
     const requestUrl = config.url ?? ""
     const isAdminApi = requestUrl === "/admin" || requestUrl.startsWith("/admin/")
-    const isAdminLogin = requestUrl === "/auth/admin/login"
+    const isAdminLogin = requestUrl.startsWith("/auth/admin/")
     const token = isAdminApi
       ? localStorage.getItem("adminAccessToken")
       : isAdminLogin

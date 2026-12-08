@@ -1,0 +1,34 @@
+sequenceDiagram
+    actor C as Customer
+    participant UI as SenBox React
+    participant API as SenBox FastAPI
+    participant DB as PostgreSQL
+    participant P as payOS
+    participant W as Reconciliation worker
+    C->>UI: Checkout
+    UI->>API: POST /checkout/orders
+    API->>DB: Save PENDING + owned holds
+    API->>P: Create signed payment request
+    P-->>API: Signed response with link/QR
+    API-->>UI: Payment ID, link, QR
+    C->>P: Pay by bank transfer
+    par Webhook
+        P->>API: Signed webhook
+        API->>API: Verify signature, orderCode, amount
+        API->>DB: Locked idempotent settlement or review
+        API-->>P: Acknowledge valid receipt
+    and Browser return
+        P-->>UI: Redirect /payment/return
+        UI->>API: GET saved payment and POST /check
+        API->>P: Verify signed status response
+        API->>DB: Locked settlement if verified
+        API-->>UI: Current payment status
+    end
+    opt Browser loses network and reconnects
+        UI->>API: Check existing Payment ID again
+        API-->>UI: PAID/PENDING/FAILED/REVIEW_REQUIRED
+    end
+    opt Webhook missed / server back online
+        W->>P: Bounded reconciliation of saved attempts
+        W->>DB: Same guarded transitions, no new attempt
+    end

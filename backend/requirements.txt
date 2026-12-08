@@ -3,7 +3,9 @@ uvicorn[standard]
 sqlalchemy
 psycopg[binary]
 pwdlib[argon2]
-pyjwt
+pyjwt[crypto]
 pydantic-settings
 email-validator
 pytest
+limits[redis]==5.8.0
+redis==7.4.1

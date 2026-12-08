@@ -72,9 +72,11 @@ def test_auth_routers_expose_login_and_root_admin_creation_routes() -> None:
   assert {route.path for route in auth_router.routes} == {
     "/register",
     "/login",
-    "/session",
+    "/session", "/options", "/otp/login/request", "/otp/verify", "/otp/resend",
+    "/password-reset/request", "/password-reset/verify",
+    "/google/start", "/google/callback", "/google/redeem",
   }
-  assert {route.path for route in admin_auth_router.routes} == {"/login"}
+  assert {route.path for route in admin_auth_router.routes} == {"/login", "/otp/verify", "/otp/resend"}
   assert {route.path for route in admins_router.routes} == {""}
   assert {
     tuple(sorted(route.methods))

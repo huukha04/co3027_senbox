@@ -63,7 +63,7 @@ class AdminTransactionRepository:
     result = self.db.execute(
       select(Payment, User.email)
       .outerjoin(User, User.id == Payment.customer_id)
-      .options(selectinload(Payment.orders))
+      .options(selectinload(Payment.orders), selectinload(Payment.review))
       .where(*filters)
       .order_by(*sort_clauses(
         sort_columns.get(sort_by, Payment.created_at),
@@ -89,7 +89,7 @@ class AdminTransactionRepository:
     result = self.db.execute(
       select(Payment, User.email)
       .outerjoin(User, User.id == Payment.customer_id)
-      .options(selectinload(Payment.orders))
+      .options(selectinload(Payment.orders), selectinload(Payment.review))
       .where(Payment.id == transaction_id),
     ).unique().one_or_none()
     if result is None:

@@ -1,6 +1,6 @@
 import { useState, type SubmitEvent } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { getAuthErrorMessage, registerWithApi } from "@/api/auth"
+import { getAuthErrorMessage, registerWithApi, isOTPChallenge, safeAuthRedirect, type AuthSession, type OTPChallenge } from "@/api/auth"
 import { useCustomerAuth } from "@/components/common/customer-auth-context"
 import {
   useLanguage,
@@ -9,6 +9,8 @@ import {
 } from "@/components/common/language-context"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import EmailOTPForm from "@/components/common/email-otp-form"
+import GoogleSignIn from "@/components/common/google-sign-in"
 
 const translations: PageTranslations = {
   en: {
@@ -51,14 +53,16 @@ export default function CustomerRegisterPage() {
   const t = useTranslations(translations)
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const requestedRedirect = searchParams.get("redirect") ?? "/"
-  const redirectUrl = requestedRedirect.startsWith("/")
-    && !requestedRedirect.startsWith("//")
-    ? requestedRedirect
-    : "/"
+  const redirectUrl = safeAuthRedirect(searchParams.get("redirect"))
   const [formError, setFormError] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [legalAccepted, setLegalAccepted] = useState(false)
+  const [challenge, setChallenge] = useState<OTPChallenge | null>(null)
+
+  function finish(session: AuthSession) {
+    signIn(session.user, session.accessToken)
+    navigate(redirectUrl, { replace: true })
+  }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -76,8 +80,8 @@ export default function CustomerRegisterPage() {
     setIsSubmitting(true)
     try {
       const session = await registerWithApi({ email, password })
-      signIn(session.user, session.accessToken)
-      navigate(redirectUrl, { replace: true })
+      if (isOTPChallenge(session)) setChallenge(session)
+      else finish(session)
     } catch (error: unknown) {
       setFormError(getAuthErrorMessage(error, language))
     } finally {
@@ -92,6 +96,7 @@ export default function CustomerRegisterPage() {
         {t("Tạo tài khoản SenBox để quản lý đơn hàng và dịch vụ của bạn.")}
       </p>
 
+      {challenge ? <EmailOTPForm challenge={challenge} onSuccess={finish} onCancel={() => { setChallenge(null); setFormError("") }} /> : <>
       <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
         <div className="space-y-2">
           <label htmlFor="register-email" className="text-sm font-medium">{t("Email")}</label>
@@ -163,6 +168,8 @@ export default function CustomerRegisterPage() {
           {isSubmitting ? t("Đang tạo tài khoản...") : t("Đăng ký")}
         </Button>
       </form>
+      <GoogleSignIn accepted={legalAccepted} redirectUrl={redirectUrl} />
+      </>}
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {t("Đã có tài khoản?")}{" "}

@@ -17,14 +17,14 @@ from app.features.inventory.router import admin_router
 from app.features.inventory.schemas import (
   StockAdjustmentRequest,
 )
-from app.features.orders.models import Order, OrderDetail, payment_orders
+from app.features.orders.models import Order, OrderDetail, OrderStockReservation, payment_orders
 from app.features.orders.repositories import OrderRepository
 from app.features.orders.schemas import (
   CheckoutCreateRequest,
   CheckoutResponse,
   OrderCreateRequest,
 )
-from app.features.payments.models import Payment
+from app.features.payments.models import OrderPaymentState, Payment, PaymentReview
 from app.features.pets.models import PetProfile
 from app.features.products.models import Product
 from app.features.products.repositories import ProductRepository
@@ -70,6 +70,9 @@ def inventory_session():
   OrderDetail.__table__.create(engine)
   Payment.__table__.create(engine)
   payment_orders.create(engine)
+  OrderPaymentState.__table__.create(engine)
+  OrderStockReservation.__table__.create(engine)
+  PaymentReview.__table__.create(engine)
   PetProfile.__table__.create(engine)
   CustomerSubscription.__table__.create(engine)
   try:
@@ -495,6 +498,10 @@ def test_due_prepaid_cycle_creates_zero_value_order_and_consumes_reserved_stock(
   )
   inventory_session.add_all([user, pet, product, payment, subscription])
   inventory_session.commit()
+
+  from app.features.payments.migrations import migrate_payment_reservations
+  migrate_payment_reservations(inventory_session.get_bind())
+  inventory_session.expire_all()
 
   assert _process_one_due_subscription(inventory_session, now)
   inventory_session.commit()

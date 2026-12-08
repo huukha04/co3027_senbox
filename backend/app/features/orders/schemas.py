@@ -298,6 +298,9 @@ class CheckoutResponse(BaseModel):
   failure_reason: str | None
   created_at: datetime
   orders: list[OrderResponse]
+  expires_at: datetime | None = None
+  holds_expired: bool = False
+  review_reason: str | None = None
 
   @classmethod
   def from_payment(cls, payment) -> "CheckoutResponse":
@@ -322,6 +325,8 @@ class CheckoutResponse(BaseModel):
       (order for order in orders if order.order_type == "GROOMING"),
       None,
     )
+    states = [order.payment_state for order in purchase_orders if order.payment_state is not None]
+    deadlines = [state.expires_at for state in states if state.expires_at is not None]
     return cls(
       id=payment.id,
       guest_access_token=getattr(payment, "guest_access_token", None),
@@ -345,4 +350,7 @@ class CheckoutResponse(BaseModel):
       failure_reason=payment.failure_reason,
       created_at=payment.created_at,
       orders=orders,
+      expires_at=payment.expires_at,
+      holds_expired=payment.holds_expired,
+      review_reason=payment.review.reason if payment.review is not None else None,
     )

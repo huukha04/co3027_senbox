@@ -1,0 +1,54 @@
+SENBOX — CHƯƠNG 5: RÀ SOÁT VÀ KẾ HOẠCH KIỂM CHỨNG
+Phạm vi: nhánh deploy, base a0260d36c58db89e735231728b038c0294505200, cộng gói fixes và bổ sung recovery.
+Các trạng thái bên dưới là kiểm tra mã nguồn, không phải xác nhận production hoặc kết quả chạy lại toàn bộ test.
+
+5.1 BẢO MẬT
+1. Chính sách an toàn thông tin (dự thảo đề xuất, cần nhóm phê duyệt):
+   - Tài khoản cá nhân, không chia sẻ mật khẩu; cấp tối thiểu theo vai trò root/staff/customer/guest; thu hồi quyền ngay khi thành viên rời nhóm. OTP email customer và admin tùy cờ cấu hình đã có mã nguồn; chưa kiểm chứng SMTP thật. Không tuyên bố MFA chống phishing.
+   - Chỉ thu thập dữ liệu cần để thực hiện đơn/booking; hạn chế truy cập, không lưu dữ liệu thẻ/OTP ngân hàng, đáp ứng yêu cầu truy cập/sửa/xóa theo quy định áp dụng. Không đưa PII vào log/test/report.
+   - Secrets trong backend/.env hoặc deploy/private, quyền file tối thiểu, không commit; tách test/production, thay khóa khi nghi ngờ lộ, không tự đổi DB password trên hệ đang chạy. Dùng secret manager khi có thể.
+   - Giám sát 401/403/429, lỗi webhook, REVIEW_REQUIRED và backup. Khi xảy ra sự cố: cô lập đường truy cập, giữ log đã che dữ liệu, kiểm tra phạm vi, xoay key bị lộ, khôi phục từ bản kiểm chứng, đối soát giao dịch và thông báo theo quy định. Giao người phụ trách và ghi thời điểm xử lý.
+   - Đề xuất backup hàng ngày, bản mã hóa ngoài host, giữ 30 ngày; RPO 24h, RTO 4h là mục tiêu, phải kiểm chứng.
+2. HTTPS/TLS 1.3: user báo đã có log; cần gắn log public domain với đúng phiên bản triển khai. Nginx host/Cloudflare Edge là nơi kết thúc TLS tùy kiến trúc; hop HTTP loopback không phải TLS xuyên suốt. Kiểm tra HTTP->HTTPS, chứng thư, TLS 1.3.
+3. Production/demo: compose.production.yml, deploy/prepare_production.py, frontend Nginx, backend loopback 8001 / frontend 4173. Compose config hợp lệ; bốn container đang chạy, backend/PostgreSQL/Redis healthy, frontend active; `/api/health` trả trạng thái ok, Nginx `nginx -t` thành công trong container. PostgreSQL/Redis dùng private data network; PostgreSQL không publish port lên host; frontend/backend chỉ bind loopback. Volume `senbox-postgres-data` được giữ nguyên. Quick Tunnel hiện hoạt động; endpoint công khai `/api/health` đã trả ok qua HTTPS, nhưng hostname tạm thời và có thể đổi. Chưa xác minh firewall hoặc tích hợp provider live. Không áp dụng cấu hình Caddy/compose.demo từ nhánh khác.
+4. Backup/restore: backend/scripts/postgres_backup.py, deploy/backup.Dockerfile và tests. Công cụ tạo pg_dump custom-format cùng SHA-256 và fingerprints từng bảng; restore-check khôi phục vào DB tạm trên PostgreSQL instance riêng rồi so sánh row/hash và xóa đúng DB tạm đó. Đã chạy backup/restore-check thực tế trên database development: khớp 29 bảng/37 dòng và xóa database tạm; file dump/report tạm đã được dọn. Chưa kiểm chứng mã hóa off-host hoặc diễn tập RPO/RTO.
+5. AuthN: Argon2 qua pwdlib của repo; JWT HS256 exp/iat và principal bắt buộc (tokens.py). Logout phía client/expiry không đồng nghĩa thu hồi token đã bị sao chép. Đã bổ sung Google OAuth2/OIDC (customer) và OTP email (đăng ký/đăng nhập customer, admin tùy chọn) với test giả lập; xem deploy/auth-google-otp.txt. Chưa có denylist JWT, chưa xác minh Google/SMTP thật; chưa đạt đầy đủ tiêu chí kết thúc phiên/kiểm chứng.
+6. RBAC: permissions.py, dependencies admin/customer, test_admin_permissions.py, token guest hash; kiểm tra quyền truy cập chéo user/guest và guest token sai đối tượng. Backend regression hiện tại đạt 287 passed, 3 skipped.
+7. OWASP: ORM + schema validation, React escaping/CSP, bearer token không tự gửi như cookie, CORS exact origin; không khẳng định miễn nhiễm SQLi/XSS/CSRF. test_login_security.py có test 429 và lỗi Redis; cần test SQLi/XSS/CSRF trực tiếp và Redis thật. localStorage còn nguy cơ XSS.
+
+5.2 THANH TOÁN — lựa chọn và rủi ro
+So sánh (nguồn chính thức kiểm tra 07/12/2026; điều khoản và phí phải xác nhận khi đăng ký):
+- payOS: cá nhân CCCD hoặc tổ chức, liên kết ngân hàng, tạo kênh; link/QR động A2A, HMAC-SHA256, API HTTPS, webhook + truy vấn. Trang giá công bố 600 giao dịch cho tài khoản mới, PRO từ 350 VND/giao dịch tùy gói/lượng. Ưu điểm đơn giản, chi phí thấp cho demo, không xử lý dữ liệu thẻ tại SenBox; nhược điểm phụ thuộc provider/ngân hàng, không có sandbox riêng theo tài liệu kỹ thuật, test bằng tiền thật nhỏ.
+- VNPAY: đăng ký sandbox để có cấu hình test, production cần onboarding merchant; hỗ trợ QR/thẻ/tài khoản theo gói, HMAC-SHA512, IPN/Return URL. Nhiều phương thức, cần tích hợp/cấu hình thêm; phí merchant phải xin báo giá theo hợp đồng, chưa xác minh mức phí cụ thể.
+- MoMo: hồ sơ M4B, credentials test, UAT trước production; HMAC-SHA256, IPN; hệ sinh thái ví/QR, quy trình merchant và UAT. Phí merchant cần báo giá theo phương thức/hợp đồng.
+- COD: không cần gateway, phù hợp retail, tiền nhận khi giao; rủi ro bom hàng và đối soát tiền mặt; không dùng cho subscription/grooming theo schema.
+Chọn payOS vì phù hợp QR/chuyển khoản, chi phí khởi đầu và code đã tích hợp. Không tuyên bố SenBox đạt PCI DSS/ISO 27001 khi chưa chứng nhận. Đánh giá phạm vi PCI DSS riêng nếu mở rộng thẻ.
+Nguồn: https://payos.vn/bang-gia-payos-2026-goi-mien-phi-goi-pro-va-cach-tinh-phi-tung-giao-dich/
+https://payos.vn/docs/api/ ; https://payos.vn/docs/moi-truong-test/
+https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html
+https://developers.momo.vn/v3/vi/docs/payment/onboarding/overall/
+https://developers.momo.vn/v3/vi/docs/payment/api/collection-link/
+
+Rủi ro và quy trình: provider lỗi/timeout giữ nguyên PENDING; không tự suy diễn FAILED; GET trạng thái qua API được xác thực, worker quét pending và failed gần đây. Dữ liệu ký sai/amount sai bị từ chối, receipt chống lặp. Khóa nghĩa vụ và giữ tài nguyên theo đơn; hết hạn 30 phút hoặc trước lịch hẹn; chỉ release owned holds. Retry sau khi xác nhận attempt cũ chưa thanh toán; giữ guest credential. Khi tiền đến muộn hoặc attempt cũ đã bị thay, REVIEW_REQUIRED, không xác nhận giao hàng/booking, không yêu cầu trả thêm. Admin đối soát mã giao dịch, số tiền, sao kê, ghi nhận quyết định với hai người kiểm tra; hoàn tiền thủ công qua kênh được phép sau khi xác nhận chủ thể nhận và số tiền. Không tự động refund trong phiên bản này. Trường hợp tiền một phần/closed có funds cần xử lý support; chưa có đầy đủ workflow quản trị/hoàn tiền. Đã bổ sung Idempotency-Key bắt buộc (32–128 ký tự URL-safe), hash key và payload/principal lưu với Payment, unique DB index, replay payment cũ cho cùng yêu cầu, 409 khi cùng key dùng payload/principal khác. Frontend giữ key/fingerprint trong sessionStorage cho retry cùng tab. Backend regression pass; ba kiểm tra concurrency PostgreSQL đều pass. Browser/proxy response-loss thực tế vẫn cần kiểm tra.
+
+5.3 TÍCH HỢP VÀ KIỂM CHỨNG
+- Sơ đồ deploy/payment-sequence.mmd; /checkout/orders -> link/QR -> PayOS -> webhook hoặc return -> GET saved payment + POST /check; không tin query return. Webhook mẫu signed unmatched được ACK, không tạo đơn.
+- Verify HMAC, mã đơn, số tiền, VND/link ID khi có; lookup kiểm tra signed response, amountPaid, amountRemaining. Webhook duplicate không cập nhật tồn kho hai lần. Test HTTP và domain logic trong test_payment_http.py, test_payos_webhooks.py, test_payos_verified_responses.py.
+- UI recovery: payment-processing.tsx + orders.ts, dùng ID/token đúng; offline pause polling, reconnect chạy lại xác minh, không tự tạo link/đơn mới. Backend worker quét tối đa 10 lần gọi/batch mỗi 60 giây mặc định; FAILED chỉ trong 7 ngày; PENDING không giới hạn tuổi, theo dõi backlog/rate limit provider. Có thể tắt bằng APP_PAYMENT_RECONCILIATION_ENABLED=false. Chỉ chạy một backend worker/replica nếu muốn tránh gọi provider lặp giữa nhiều instance; khóa DB vẫn bảo vệ chuyển trạng thái. Không thay thế webhook, không phải cam kết xác nhận trong 60 giây.
+- Minh chứng: thực hiện các case bên dưới, chụp log/HTTP, ghi payment ID/order code đã che PII, before/after stock, reserved, booking state; không log keys. Không dùng DB production cho giả lập sai chữ ký/sai amount có ký, late/duplicate hoặc test concurrency.
+Case / Expected:
+01 đúng tiền: PAID/CONFIRMED, tồn kho giảm đúng, slot booking confirmed.
+02 chữ ký sai: 400, không đổi trạng thái/kho/slot.
+03 chữ ký đúng nhưng amount sai: 409, không đổi.
+04 hủy confirmed unpaid: FAILED/CANCELLED, release đúng holds.
+05 expiry: hết giữ kho/slot, không suy diễn tiền thất bại.
+06 retry: cùng nghĩa vụ chỉ một pending hiện hành, ID/token đúng.
+07 webhook lặp thành công/thất bại: không trừ hoặc giải phóng hai lần.
+08 late money: REVIEW_REQUIRED, không tiêu thụ tài nguyên đơn khác.
+09 browser offline >60s: online -> tự check lại đúng Payment ID; không tạo attempt mới.
+10 server offline: khi phục hồi, worker lookup; nếu hold còn hiệu lực PAID, nếu đã hết hạn REVIEW_REQUIRED.
+11 initial checkout response lost: cùng tab/payload phải retry cùng Idempotency-Key và trả cùng payment/order/token; cùng key với payload khác phải 409. PostgreSQL concurrency đã được kiểm tra; browser/proxy response-loss thực tế vẫn cần minh chứng.
+12 PostgreSQL concurrent webhook/retry: 3 test đạt trên PostgreSQL 16. Backup/restore riêng đã khớp 29 bảng/37 dòng; database tạm được xóa. Redis container healthy; chưa kiểm thử tích hợp rate-limit của ứng dụng với Redis qua luồng đăng nhập thật.
+13 live payOS: xác nhận URL merchant, QR thật, chuyển khoản nhỏ bằng sản phẩm test giá thực, log POST webhook và đối chiếu. Chưa khởi tạo giao dịch hoặc webhook live; không thử với tiền thật nếu chưa có phê duyệt cụ thể về số tiền.
+
+Regression trong worktree hiện tại: backend 287 passed, 3 skipped; PostgreSQL concurrency tests 3 passed; frontend 62 passed; frontend TypeScript/Vite production build thành công. Compose `config --quiet` hợp lệ và stack local chạy khỏe; `/api/health` trả `ok`, `/api/auth/options` báo Google và email OTP đang bật. Nginx `nginx -t` thành công trong frontend container; PostgreSQL không có host port mapping. Backup/restore-check local đạt 29 bảng/37 dòng. Quick Tunnel đang chạy và public health đã kiểm tra thành công; hostname tạm thời. OAuth callback đã cấu hình cho hostname hiện tại; chưa kiểm thử Google consent/login hoặc SMTP gửi OTP thực tế. Admin OTP đang tắt vì chưa cấu hình email root. PayOS credentials nằm trong private local config nhưng không có giao dịch/webhook live. Chưa có minh chứng browser/proxy response-loss, mã hóa backup off-host, RPO/RTO, hoặc provider integration live. Build có cảnh báo hiện hữu về `__dirname`, bundle lớn và sitemap không tạo khi local thiếu `VITE_SITE_URL`.

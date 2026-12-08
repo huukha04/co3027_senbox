@@ -23,11 +23,11 @@ class AccessTokenService:
       "iat": now,
       "exp": now + timedelta(minutes=settings.app.access_token_expire_minutes),
     }
-    return jwt.encode(payload, settings.app.secret_key, algorithm="HS256")
+    return jwt.encode(payload, settings.app.secret_key.get_secret_value(), algorithm="HS256")
 
   def decode(self, token: str) -> UUID:
     payload = self._decode_payload(token)
-    if payload.get("principal_type") not in (None, "user"):
+    if payload.get("principal_type") != "user":
       raise ValueError("Invalid user access token")
     return self._decode_subject(payload)
 
@@ -41,8 +41,9 @@ class AccessTokenService:
     try:
       payload = jwt.decode(
         token,
-        settings.app.secret_key,
+        settings.app.secret_key.get_secret_value(),
         algorithms=["HS256"],
+        options={"require": ["sub", "exp", "iat", "type", "principal_type"]},
       )
       if payload.get("type") != "access":
         raise ValueError("Invalid token type")

@@ -122,48 +122,9 @@ def list_available_slots(
   return usecases.list_available_slots(branch_id, service_id, booking_date)
 
 
-@customer_router.post(
-  "/bookings",
-  response_model=BookingResponse,
-  status_code=status.HTTP_201_CREATED,
-)
-def create_booking(
-  payload: BookingCreateRequest,
-  background_tasks: BackgroundTasks,
-  current_user: User | None = Depends(get_optional_current_user),
-  usecases: GroomingBookingUseCases = Depends(get_grooming_booking_usecases),
-):
-  try:
-    booking = usecases.create_booking(payload, current_user)
-  except CustomerProfileRequiredError as exc:
-    raise HTTPException(
-      status_code=status.HTTP_409_CONFLICT,
-      detail=str(exc),
-    ) from exc
-  except (BookingCapacityError, BookingUnavailableError) as exc:
-    raise HTTPException(
-      status_code=status.HTTP_409_CONFLICT,
-      detail=str(exc),
-    ) from exc
-  if booking.customer_email:
-    background_tasks.add_task(
-      send_grooming_booking_email,
-      booking.customer_email,
-      booking.customer_name,
-      booking.pet_name,
-      booking.service_name,
-      booking.branch_name,
-      booking.booking_date,
-      booking.starts_at,
-      "booking_received",
-      settings.smtp,
-    )
-  else:
-    logger.warning(
-      "Skipping grooming booking receipt email for booking %s: customer email is missing",
-      booking.id,
-    )
-  return booking
+@customer_router.post("/bookings", response_model=BookingResponse)
+def create_booking():
+  raise HTTPException(status_code=410, detail="Create grooming appointments through checkout to reserve and pay atomically")
 
 
 @customer_router.get("/bookings", response_model=list[BookingResponse])
@@ -426,11 +387,6 @@ def update_booking_status(
   except BookingCapacityError as exc:
     raise HTTPException(
       status_code=status.HTTP_409_CONFLICT,
-      detail=str(exc),
-    ) from exc
-  except BookingNotFoundError as exc:
-    raise HTTPException(
-      status_code=status.HTTP_404_NOT_FOUND,
       detail=str(exc),
     ) from exc
   except BookingStatusTransitionError as exc:

@@ -44,6 +44,9 @@ const translations: PageTranslations = {
     "Paid": "Paid",
     "Unpaid": "Unpaid",
     "Failed": "Failed",
+    "Payment needs review": "Payment needs review",
+    "Do not pay again. Contact support with the order reference.": "Do not pay again. Contact support with the order reference.",
+    "Contact support": "Contact support",
     "QR bank transfer": "QR bank transfer",
     "Cash on delivery": "Cash on delivery",
     "Continue shopping": "Continue shopping",
@@ -81,6 +84,9 @@ const translations: PageTranslations = {
     Paid: "Đã thanh toán",
     Unpaid: "Chưa thanh toán",
     Failed: "Thất bại",
+    "Payment needs review": "Thanh toán cần kiểm tra",
+    "Do not pay again. Contact support with the order reference.": "Bạn đừng thanh toán thêm. Hãy liên hệ hỗ trợ và cung cấp mã đơn hàng.",
+    "Contact support": "Liên hệ hỗ trợ",
     "QR bank transfer": "Chuyển khoản QR",
     "Cash on delivery": "Thanh toán khi nhận hàng",
     "Continue shopping": "Tiếp tục mua sắm",
@@ -124,6 +130,7 @@ const paymentStatusLabels: Record<string, string> = {
   UNPAID: "Unpaid",
   FAILED: "Failed",
   PENDING: "Pending payment",
+  REVIEW_REQUIRED: "Payment needs review",
 }
 
 export default function PublicOrderTrackingPage() {
@@ -245,6 +252,12 @@ export default function PublicOrderTrackingPage() {
               <div className="flex flex-wrap gap-2">
                 <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusToneClass(order.status)}`}>{t(orderStatus)}</span>
                 <span className={`rounded-full px-3 py-1 text-xs font-semibold ${paymentToneClass(order.payment_status)}`}>{t(paymentStatus)}</span>
+                {order.payment_status === "REVIEW_REQUIRED" && (
+                  <div className="mt-3 space-y-3 rounded-lg bg-tint-sun p-3 text-sm text-ink-sun">
+                    <p>{t("Do not pay again. Contact support with the order reference.")}</p>
+                    <Button render={<Link to="/support#contact" />} nativeButton={false} variant="outline">{t("Contact support")}</Button>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -314,7 +327,7 @@ export default function PublicOrderTrackingPage() {
           </section>
         )}
 
-        <Button render={<Link to="/products" />} variant="link" className="mt-4 px-0">
+        <Button render={<Link to="/products" />} nativeButton={false} variant="link" className="mt-4 px-0">
           {t("Continue shopping")}
         </Button>
       </Card>

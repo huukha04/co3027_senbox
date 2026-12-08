@@ -148,6 +148,24 @@ Swagger UI: `http://127.0.0.1:8000/docs`
 Thành công trả về `access_token`, `token_type`, `expires_in` (giây) và thông
 tin user. Sai email hoặc password trả về `401 Unauthorized`.
 
+### Đăng nhập bằng OTP và đặt lại mật khẩu
+
+Khi `APP_EMAIL_OTP_ENABLED=true` và SMTP đã cấu hình:
+
+- `POST /auth/otp/login/request` nhận `{"email":"user@example.com"}` và gửi
+  mã OTP cho tài khoản đang hoạt động. Mã được xác minh qua
+  `POST /auth/otp/verify`; endpoint chỉ cấp JWT sau khi mã hợp lệ. Phản hồi
+  yêu cầu mã có cùng cấu trúc dù email chưa đăng ký để hạn chế dò tài khoản.
+- `POST /auth/password-reset/request` nhận email và gửi mã nếu có tài khoản
+  đang hoạt động.
+- `POST /auth/password-reset/verify` nhận
+  `{"challenge_id":"...","code":"123456","new_password":"new-password"}`.
+  Mã hết hạn sau 5 phút, tối đa 5 lần nhập; đặt lại mật khẩu không tự đăng
+  nhập. Đăng nhập lại bằng mật khẩu mới và hoàn tất OTP nếu được bật.
+
+Các luồng yêu cầu email OTP và Redis rate limit hiện có. Đặt lại mật khẩu
+không thu hồi các JWT đã phát hành; chúng còn hiệu lực đến khi hết hạn.
+
 ### Kiểm tra phiên đăng nhập
 
 `GET /auth/session` kiểm tra access token customer trong header

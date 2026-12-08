@@ -2,7 +2,7 @@ from datetime import date, time, datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
-from fastapi import BackgroundTasks
+from fastapi import BackgroundTasks, HTTPException
 from pydantic import ValidationError
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
@@ -82,6 +82,8 @@ def make_slot(
     phone="",
     is_active=True,
   )
+  db.add(branch)
+  db.flush()
   service = GroomingService(
     id=uuid4(),
     name="Bath",
@@ -97,6 +99,8 @@ def make_slot(
     branch_id=branch.id,
     booking_date=date.today(),
   )
+  db.add_all([service, day])
+  db.flush()
   slot = GroomingServiceSlot(
     id=uuid4(),
     booking_day_id=day.id,
@@ -104,7 +108,7 @@ def make_slot(
     starts_at=time(9, 0),
     capacity=capacity,
   )
-  db.add_all([branch, service, day, slot])
+  db.add(slot)
   db.commit()
   return slot
 
@@ -348,12 +352,12 @@ def test_pending_guest_booking_reserves_capacity(db_session: Session) -> None:
   slot.is_enabled = True
   db_session.commit()
 
-  booking = repository.create_booking(payload, None)
+  booking = repository.create_checkout_booking(payload, None)
 
   assert booking.status == "pending"
   assert booking.customer_id is None
   with pytest.raises(BookingCapacityError, match="fully booked"):
-    repository.create_booking(payload, None)
+    repository.create_checkout_booking(payload, None)
 
 
 def test_grooming_checkout_creates_order_payment_and_booking_together(
@@ -398,7 +402,7 @@ def test_grooming_checkout_creates_order_payment_and_booking_together(
     select(Payment).where(Payment.id == payment.id),
   ) is not None
   with pytest.raises(BookingCapacityError, match="fully booked"):
-    GroomingBookingRepository(db_session).create_booking(
+    GroomingBookingRepository(db_session).create_checkout_booking(
       BookingCreateRequest(
         slot_id=slot.id,
         pet_name="Milo",
@@ -414,7 +418,7 @@ def test_locked_slot_rejects_new_booking(db_session: Session) -> None:
   slot = make_slot(db_session)
 
   with pytest.raises(BookingUnavailableError, match="no longer available"):
-    GroomingBookingRepository(db_session).create_booking(
+    GroomingBookingRepository(db_session).create_checkout_booking(
       BookingCreateRequest(
         slot_id=slot.id,
         pet_name="Milo",
@@ -435,7 +439,7 @@ def test_available_dates_include_fully_booked_open_day(db_session: Session) -> N
   db_session.commit()
 
   repository = GroomingBookingRepository(db_session)
-  repository.create_booking(
+  repository.create_checkout_booking(
     BookingCreateRequest(
       slot_id=slot.id,
       pet_name="Milo",
@@ -522,7 +526,7 @@ def test_booking_rejects_today_slot_before_current_time(
   db_session.commit()
 
   with pytest.raises(BookingUnavailableError, match="no longer available"):
-    GroomingBookingRepository(db_session).create_booking(
+    GroomingBookingRepository(db_session).create_checkout_booking(
       BookingCreateRequest(
         slot_id=slot.id,
         pet_name="Milo",
@@ -548,7 +552,7 @@ def test_signed_in_booking_uses_saved_profile_contact(db_session: Session) -> No
   slot.is_enabled = True
   db_session.commit()
 
-  booking = GroomingBookingRepository(db_session).create_booking(
+  booking = GroomingBookingRepository(db_session).create_checkout_booking(
     BookingCreateRequest(
       slot_id=slot.id,
       pet_name="Milo",
@@ -567,40 +571,12 @@ def test_signed_in_booking_uses_saved_profile_contact(db_session: Session) -> No
   assert notifications == []
 
 
-def test_booking_creation_queues_immediate_confirmation_email(
-  db_session: Session,
-) -> None:
-  user = User(
-    id=uuid4(),
-    email="customer@example.com",
-    password_hash="hash",
-    active_at=datetime.now(timezone.utc),
-  )
-  slot = make_slot(db_session, capacity=2, user=user)
-  day = db_session.get(GroomingBookingDay, slot.booking_day_id)
-  assert day is not None
-  day.is_open = True
-  slot.is_enabled = True
-  db_session.commit()
-
-  background_tasks = BackgroundTasks()
-  booking = create_booking_route(
-    BookingCreateRequest(
-      slot_id=slot.id,
-      pet_name="Milo",
-      customer_email=user.email,
-    ),
-    background_tasks,
-    user,
-    GroomingBookingUseCases(GroomingBookingRepository(db_session)),
-  )
-
-  assert booking.status == "pending"
-  assert len(background_tasks.tasks) == 1
-  email_task = background_tasks.tasks[0]
-  assert email_task.func is send_grooming_booking_email
-  assert email_task.args[0] == user.email
-  assert email_task.args[7] == "booking_received"
+def test_standalone_booking_creation_is_retired_without_side_effects(db_session):
+  with pytest.raises(HTTPException) as error:
+    create_booking_route()
+  assert error.value.status_code == 410
+  assert db_session.scalar(select(GroomingBooking)) is None
+  assert db_session.scalar(select(Payment)) is None
 
 
 def test_removed_statuses_are_not_valid() -> None:
@@ -650,7 +626,7 @@ def test_customer_can_only_cancel_their_own_booking(
   db_session.commit()
 
   repository = GroomingBookingRepository(db_session)
-  booking = repository.create_booking(
+  booking = repository.create_checkout_booking(
     BookingCreateRequest(
       slot_id=slot.id,
       pet_name="Milo",
@@ -678,68 +654,34 @@ def test_customer_can_only_cancel_their_own_booking(
   assert should_send_email is True
 
 
-def test_accept_booking_then_complete_and_reject_invalid_transition(
-  db_session: Session,
-) -> None:
-  user = User(
-    id=uuid4(),
-    email="accepted@example.com",
-    password_hash="hash",
-    active_at=datetime.now(timezone.utc),
-  )
+def test_paid_booking_is_accepted_once_and_cannot_complete_before_appointment(db_session, monkeypatch):
+  user = User(id=uuid4(), email="accepted@example.com", password_hash="hash")
   slot = make_slot(db_session, capacity=2, user=user)
   day = db_session.get(GroomingBookingDay, slot.booking_day_id)
-  assert day is not None
   day.is_open = True
+  day.booking_date = date.today() + timedelta(days=1)
   slot.is_enabled = True
   db_session.commit()
-
+  payment = OrderRepository(db_session).create_checkout(CheckoutCreateRequest(
+    customer_email=user.email, grooming={"slot_id": slot.id, "pet_name": "Milo",
+    "customer_name": "Buyer", "customer_phone": "0900000000", "customer_email": user.email}), user.id, user)
+  booking = db_session.get(GroomingBooking, payment.orders[0].grooming_booking_id)
   repository = GroomingBookingRepository(db_session)
-  booking = repository.create_booking(
-    BookingCreateRequest(
-      slot_id=slot.id,
-      pet_name="Milo",
-      customer_email=user.email,
-    ),
-    user,
-  )
+  with pytest.raises(BookingStatusTransitionError, match="paid checkout"):
+    repository.update_booking_status(booking.id, BookingStatusUpdateRequest(status="accepted"))
+  OrderRepository(db_session).settle_paid_payment(payment)
+  assert booking.status == "accepted"
+  assert len(list(db_session.scalars(select(Notification).where(Notification.user_id == user.id)))) == 1
+  OrderRepository(db_session).settle_paid_payment(payment)
+  assert len(list(db_session.scalars(select(Notification).where(Notification.user_id == user.id)))) == 1
+  with pytest.raises(BookingStatusTransitionError, match="before its appointment"):
+    repository.update_booking_status(booking.id, BookingStatusUpdateRequest(status="completed"))
+  monkeypatch.setattr(grooming_booking_repositories, "_vietnam_now", lambda: datetime.combine(
+    day.booking_date, time(10), tzinfo=timezone(timedelta(hours=7))))
+  completed, should_send_email = repository.update_booking_status(booking.id, BookingStatusUpdateRequest(status="completed"))
+  assert completed.status == "completed" and not should_send_email
   with pytest.raises(BookingStatusTransitionError):
-    repository.update_booking_status(
-      booking.id,
-      BookingStatusUpdateRequest(status="completed"),
-    )
-
-  accepted_booking, should_send_email = repository.update_booking_status(
-    booking.id,
-    BookingStatusUpdateRequest(status="accepted"),
-  )
-  assert accepted_booking is not None
-  assert accepted_booking.status == "accepted"
-  assert should_send_email is False
-  notifications = list(
-    db_session.scalars(
-      select(Notification).where(Notification.user_id == user.id),
-    ),
-  )
-  assert [notification.type for notification in notifications] == [
-    "grooming.booking_accepted",
-  ]
-
-  completed_booking, should_send_email = repository.update_booking_status(
-    booking.id,
-    BookingStatusUpdateRequest(status="completed"),
-  )
-  assert completed_booking is not None
-  assert completed_booking.status == "completed"
-  assert should_send_email is False
-  with pytest.raises(BookingStatusTransitionError):
-    repository.update_booking_status(
-      booking.id,
-      BookingStatusUpdateRequest(
-        status="cancelled",
-        cancellation_reason="Not available",
-      ),
-    )
+    repository.update_booking_status(booking.id, BookingStatusUpdateRequest(status="cancelled"))
 
 
 @pytest.mark.parametrize("initial_status", ["pending", "accepted"])
@@ -761,7 +703,7 @@ def test_cancelling_booking_sends_email_without_duplicates(
   db_session.commit()
 
   repository = GroomingBookingRepository(db_session)
-  booking = repository.create_booking(
+  booking = repository.create_checkout_booking(
     BookingCreateRequest(
       slot_id=slot.id,
       pet_name="Milo",
@@ -770,12 +712,11 @@ def test_cancelling_booking_sends_email_without_duplicates(
     user,
   )
   if initial_status == "accepted":
-    accepted_booking, should_send_email = repository.update_booking_status(
-      booking.id,
-      BookingStatusUpdateRequest(status="accepted"),
-    )
-    assert accepted_booking is not None
-    assert should_send_email is False
+    booking.status = "accepted"
+    db_session.commit()
+    with pytest.raises(BookingStatusTransitionError, match="support review"):
+      repository.update_booking_status(booking.id, BookingStatusUpdateRequest(status="cancelled", cancellation_reason="Staff unavailable"))
+    return
   cancelled_booking, should_send_email = repository.update_booking_status(
     booking.id,
     BookingStatusUpdateRequest(

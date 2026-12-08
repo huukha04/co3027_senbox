@@ -1,4 +1,6 @@
+from pydantic import SecretStr
 from pydantic_settings import SettingsConfigDict
+from sqlalchemy import URL
 from app.core.config.base import CommonBaseSettings
 
 
@@ -7,11 +9,14 @@ class DatabaseSetting(CommonBaseSettings):
 
   type: str
   user: str
-  password: str
+  password: SecretStr
   host: str
   port: int
   name: str
 
   @property
-  def url(self) -> str:
-    return f"{self.type}://{self.user}:{self.password}@{self.host}:{self.port}/{self.name}"
+  def url(self) -> URL:
+    return URL.create(
+      self.type, username=self.user, password=self.password.get_secret_value(),
+      host=self.host, port=self.port, database=self.name,
+    )
